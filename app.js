@@ -177,6 +177,9 @@
 
     var copy = el.querySelector(".stage__copy");
     var cue = document.getElementById("stageCue");
+    var countEl = document.getElementById("stageCount");
+
+    function pad2(v) { return v < 10 ? "0" + v : String(v); }
 
     var currentKey = null;
     var currentSet = null;
@@ -398,6 +401,7 @@
           ticks.forEach(function (tick, idx) {
             tick.classList.toggle("is-active", idx === tickIndex);
           });
+          if (countEl) countEl.textContent = pad2(tickIndex + 1) + " / " + pad2(n);
         }
       } else if (imgs[0]) {
         /* 只有一张（或某套只配了一张）时不能走上面的裁剪分支：
@@ -408,6 +412,7 @@
           ticks.forEach(function (tick, idx) {
             tick.classList.toggle("is-active", idx === 0);
           });
+          if (countEl) countEl.textContent = "01 / 01";
         }
       }
 
@@ -421,13 +426,15 @@
 
       /* 文案退场后左半屏会空出来，让主体随进度往中间走一段补位。
          位移量按屏宽取，窄屏在 CSS 里已经改成居中，不参与这条。 */
-      var travel = Math.min(window.innerWidth * 0.24, 360);
+      var travel = Math.min(window.innerWidth * 0.3, 420);
       layer.style.setProperty("--stage-shift", (-p * travel).toFixed(1) + "px");
       /* 刻度条用同一份进度画连续填充，不再靠"第几格亮"猜位置 */
       if (meter) meter.style.setProperty("--stage-p", (p * 100).toFixed(2) + "%");
 
       if (cue) {
         cue.style.opacity = p > 0.62 ? Math.min(1, (p - 0.62) / 0.2).toFixed(2) : "0";
+        var cueText = p > 0.9 ? "到底了 · 回歌单" : "继续向下 · 下一张";
+        if (cue.textContent !== cueText) cue.textContent = cueText;
       }
     }
 

@@ -651,16 +651,33 @@ html[data-theme="night"] .stage__poses {
 }
 
 /* 后段文案退干净以后左边会空，给一个"下面还有东西"的落点 */
+/* 提示和计数走正文的左边界，不居中：尾段立绘滑到中间后，
+   居中的小字正好压在腿脚上，粉色叠粉色读不清。
+   max() 保证窄屏退回内边距，宽屏对齐 1100px 内容栏。 */
 .stage__cue {
   position: absolute;
-  left: 50%;
-  bottom: clamp(42px, 7vh, 76px);
+  left: max(clamp(20px, 5vw, 32px), calc((100vw - 1100px) / 2 + clamp(20px, 5vw, 32px)));
+  bottom: clamp(66px, 10vh, 100px);
   margin: 0;
-  transform: translateX(-50%);
   font-size: 12px;
   letter-spacing: 0.14em;
-  color: var(--muted);
+  color: var(--accent-deep);
   opacity: 0;
+  z-index: 2;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* 当前第几张：和进度线共用同一个 p，不另起一套状态 */
+.stage__count {
+  position: absolute;
+  left: max(clamp(20px, 5vw, 32px), calc((100vw - 1100px) / 2 + clamp(20px, 5vw, 32px)));
+  bottom: calc(clamp(16px, 3vh, 34px) + 18px);
+  margin: 0;
+  font: 11px/1 var(--font-mono);
+  letter-spacing: 0.16em;
+  color: var(--accent);
+  opacity: 0.8;
   z-index: 2;
   pointer-events: none;
 }
@@ -728,6 +745,26 @@ html[data-theme="night"] .stage__poses {
 .hero__hint {
   position: relative;
   z-index: 1;
+}
+
+/* 一句"向下滚动"不如一枚会动的箭头：首屏第一眼就知道这页要靠滑的 */
+.scroll-arrow {
+  display: inline-block;
+  color: var(--accent);
+  font-weight: 700;
+  animation: hintBob 1.7s var(--ease) infinite;
+}
+
+.scroll-arrow--up { animation-name: hintBobUp; }
+
+@keyframes hintBob {
+  0%, 100% { transform: translateY(0); opacity: 0.5; }
+  50% { transform: translateY(4px); opacity: 1; }
+}
+
+@keyframes hintBobUp {
+  0%, 100% { transform: translateY(0); opacity: 0.5; }
+  50% { transform: translateY(-4px); opacity: 1; }
 }
 
 .hero__eyebrow {
@@ -2752,6 +2789,16 @@ html[data-theme="p5"] .stage__poses {
   .stage__meter {
     display: none;
   }
+
+  /* 窄屏立绘只占上半屏，底部没有重叠风险，提示回到居中更稳 */
+  .stage__cue,
+  .stage__count {
+    left: 50%;
+    transform: translateX(-50%);
+    text-align: center;
+  }
+  .stage__cue { bottom: 42px; }
+  .stage__count { bottom: 18px; }
 
   .hero__eyebrow {
     font-size: 10px;
