@@ -179,6 +179,23 @@ body.palette-open {
   overflow: hidden;
 }
 
+/* 糖果粉自带一点纸感底噪；另外三套皮肤各有自己的星点/方格/网点，不叠加 */
+.ambient::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0.035;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+}
+
+:where(html[data-theme="night"]) .ambient::after,
+:where(html[data-theme="rhine"]) .ambient::after,
+:where(html[data-theme="p5"]) .ambient::after {
+  opacity: 0;
+}
+
 .orb {
   position: absolute;
   display: block;
@@ -3034,6 +3051,17 @@ html[data-theme="p5"] .stage__poses {
   }
   to {
     clip-path: circle(var(--vt-radius) at var(--vt-x) var(--vt-y));
+  }
+}
+
+/* 高分屏上 1px 描边显得钝，半像素更利落；不影响切角皮肤 */
+@media (min-resolution: 2dppx) {
+  .row,
+  .pill,
+  .search input,
+  .dropdown__panel,
+  .theme-menu__panel {
+    border-width: 0.5px;
   }
 }
 
