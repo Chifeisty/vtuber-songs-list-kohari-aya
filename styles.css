@@ -1973,7 +1973,12 @@ html.scene-transitioning {
   font: 600 9px var(--font-mono);
   letter-spacing: 0.14em;
 }
-.seal-core { fill: color-mix(in srgb, var(--accent) 11%, transparent); }
+/* SVG 默认 fill 是黑色：不支持 color-mix 的浏览器会把封印中心涂成大黑球。
+   先用 rgba 兜底，再让支持 color-mix 的浏览器覆盖。 */
+.seal-core {
+  fill: rgba(var(--accent-rgb), 0.11);
+  fill: color-mix(in srgb, var(--accent) 11%, transparent);
+}
 .seal-crown { fill: var(--accent); opacity: 0.9; }
 
 @keyframes sealSpin {
