@@ -197,8 +197,9 @@ body.palette-open {
   content: "";
   position: absolute;
   inset: 0;
-  opacity: 0.035;
-  mix-blend-mode: multiply;
+  opacity: 0.028;
+  /* 不用 mix-blend-mode：全屏混合层在双屏/不同 DPI 下会强制额外合成，
+     纸感靠低透明度本身就够了 */
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E");
   background-size: 180px 180px;
 }
