@@ -964,8 +964,10 @@ kbd {
   position: relative;
 }
 
-/* 左上角的页面切换器：图标随当前页换，标签写页名 */
+/* 左上角的页面切换器：图标随当前页换，标签写页名。
+   宽度按最长的「炸虾是GOAT」锁死，切页时按钮不再忽长忽短。 */
 .dropdown--nav .dropdown__trigger {
+  width: 154px;
   height: 36px;
   padding: 0 10px 0 11px;
   gap: 8px;
@@ -995,16 +997,15 @@ kbd {
   display: block;
 }
 
+/* 标签吃掉图标和箭头之外的全部宽度，文字左对齐；
+   固定按钮宽由 trigger 负责，label 自己不再限宽。 */
 .nav-trigger__label {
-  max-width: 92px;
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-/* 「炸虾是GOAT」六个字塞不进通用宽度，别让它变成「炸虾是…」 */
-.dropdown--nav[data-page="goat"] .nav-trigger__label {
-  max-width: 124px;
+  text-align: left;
 }
 
 .dropdown--nav .dropdown__panel {
