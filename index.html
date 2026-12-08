@@ -249,6 +249,21 @@
             <p class="promaji">Fan-made project</p>
             <p class="plede" id="aboutLede"></p>
           </div>
+
+          <!-- 纯 SVG 的档案封印：没有图片请求，颜色跟皮肤走。
+               环绕文字用 textPath，慢转只作氛围，reduced-motion 下静止。 -->
+          <div class="phead__seal" aria-hidden="true">
+            <svg viewBox="0 0 200 200" focusable="false">
+              <defs>
+                <path id="sealPath" d="M100,100 m-72,0 a72,72 0 1,1 144,0 a72,72 0 1,1 -144,0"/>
+              </defs>
+              <circle class="seal-ring seal-ring--outer" cx="100" cy="100" r="92"/>
+              <circle class="seal-ring seal-ring--mid" cx="100" cy="100" r="55"/>
+              <text class="seal-text"><textPath href="#sealPath" startOffset="0" textLength="452">FAN-MADE PLAYLIST · KOHARI AYA · EST. 2026 · </textPath></text>
+              <circle class="seal-core" cx="100" cy="100" r="37"/>
+              <path class="seal-crown" d="m4 8 3.4 3L12 5l4.6 6L20 8l-1.4 10H5.4Z" transform="translate(82 82) scale(1.5)"/>
+            </svg>
+          </div>
         </header>
 
         <div class="pstats">

@@ -1911,15 +1911,73 @@ html.scene-transitioning {
   margin-bottom: clamp(26px, 3.6vw, 42px);
 }
 
-/* 关于页没有立绘：单列，文字占满整行，别留一格空白 */
+/* 关于页没有立绘，但右侧留给档案封印——它取代了别的页那列人物立绘。
+   封印是纯 SVG，不吃图片请求，颜色跟着皮肤走。 */
 .phead--simple {
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) clamp(150px, 18vw, 210px);
+  align-items: center;
 }
 
 .phead__copy {
   position: relative;
   z-index: 1;
   min-width: 0;
+}
+
+/* 扫描线用注册过的自定义属性做光点位移：不支持 @property 的浏览器
+   只得到一条静态渐变线，不会露出半成品。 */
+@property --scan {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: -20%;
+}
+
+.phead--simple .phead__copy::after {
+  content: "";
+  display: block;
+  width: min(340px, 100%);
+  height: 2px;
+  margin-top: 24px;
+  border-radius: 2px;
+  background:
+    radial-gradient(circle at var(--scan) 50%, var(--accent-soft) 0, transparent 14%),
+    linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 14%, transparent));
+  animation: scanSweep 3.8s var(--ease) 1s infinite;
+}
+
+@keyframes scanSweep {
+  0% { --scan: -20%; }
+  62%, 100% { --scan: 120%; }
+}
+
+.phead__seal {
+  width: 100%;
+  aspect-ratio: 1;
+  justify-self: end;
+  color: var(--accent);
+  opacity: 0.75;
+}
+
+.phead__seal svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  animation: sealSpin 48s linear infinite;
+}
+
+.seal-ring { fill: none; stroke: currentColor; }
+.seal-ring--outer { stroke-width: 1; stroke-dasharray: 2 7; opacity: 0.55; }
+.seal-ring--mid { stroke-width: 1; opacity: 0.25; }
+.seal-text {
+  fill: currentColor;
+  font: 600 9px var(--font-mono);
+  letter-spacing: 0.14em;
+}
+.seal-core { fill: color-mix(in srgb, var(--accent) 11%, transparent); }
+.seal-crown { fill: var(--accent); opacity: 0.9; }
+
+@keyframes sealSpin {
+  to { transform: rotate(360deg); }
 }
 
 .peyebrow {
@@ -2684,6 +2742,14 @@ html[data-theme="p5"] .stage__poses {
     gap: 0;
     margin-bottom: 20px;
   }
+  /* 窄屏封印缩到标题下方居中，别再占一整列 */
+  .phead--simple { grid-template-columns: minmax(0, 1fr); }
+  .phead__seal {
+    width: 128px;
+    justify-self: center;
+    margin-top: 20px;
+  }
+  .phead--simple .phead__copy::after { margin-top: 18px; }
   .ptitle {
     margin-top: 10px;
     font-size: clamp(28px, 8vw, 42px);
