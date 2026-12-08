@@ -2084,12 +2084,29 @@ html.scene-transitioning {
 }
 
 .pcard {
+  position: relative;
+  overflow: hidden;
   padding: clamp(18px, 2.2vw, 26px);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
   box-shadow: var(--shadow);
+  transition: opacity var(--dur-2) var(--ease), border-color var(--dur-2) var(--ease);
 }
+
+/* 每张卡片顶部一道色条，跟数据票根同一套语言 */
+.pcard::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: linear-gradient(90deg, var(--accent) 0%, color-mix(in srgb, var(--accent) 22%, transparent) 55%, transparent 100%);
+}
+
+.pcard:hover { border-color: color-mix(in srgb, var(--accent) 42%, var(--border)); }
+
+/* 一张成为焦点，另一张退后半档。父级联动纯 :has()，无 JS 状态 */
+.pcards:has(.pcard:hover) .pcard:not(:hover) { opacity: 0.55; }
 
 .view.is-entering .pcard {
   animation: fadeUp 560ms var(--ease) both;
@@ -2102,27 +2119,72 @@ html.scene-transitioning {
   font-weight: 700;
 }
 
+/* 正文改成带编号的编辑排版：01/02/03 由 counter 生成，
+   段落之间一条虚线，阅读节奏比一整坨灰字清楚得多 */
+.pcard__body { counter-reset: para; }
+
 .pcard__body p {
+  counter-increment: para;
+  position: relative;
   margin: 0 0 10px;
+  padding-left: 32px;
   font-size: 13px;
   line-height: 1.9;
   color: var(--muted);
   text-wrap: pretty;
 }
 
+.pcard__body p::before {
+  content: "0" counter(para);
+  position: absolute;
+  left: 0;
+  top: 2px;
+  font: 10px/1.9 var(--font-mono);
+  letter-spacing: 0.04em;
+  color: var(--accent);
+  opacity: 0.85;
+}
+
+.pcard__body p + p {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
 .pcard__body p:last-child { margin-bottom: 0; }
 
 .pnotes {
   display: grid;
-  gap: 12px;
+  gap: 0;
   margin: 0;
   padding: 0;
   list-style: none;
+  counter-reset: note;
 }
 
 .pnotes li {
+  counter-increment: note;
+  position: relative;
   display: grid;
   gap: 3px;
+  padding-left: 32px;
+  padding-bottom: 11px;
+}
+
+.pnotes li::before {
+  content: "0" counter(note);
+  position: absolute;
+  left: 0;
+  top: 2px;
+  font: 10px/1.8 var(--font-mono);
+  letter-spacing: 0.04em;
+  color: var(--accent);
+  opacity: 0.85;
+}
+
+.pnotes li + li {
+  border-top: 1px dashed color-mix(in srgb, var(--accent) 18%, transparent);
+  padding-top: 11px;
 }
 
 .pnotes b {
