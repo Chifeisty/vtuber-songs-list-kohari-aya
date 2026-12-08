@@ -1187,6 +1187,7 @@
   /* 预热：把 preload 从 none 提到 auto，离开歌单页时顺手把素材拉进缓存。
      失败会走 onerror，最坏结果是下次转场回落成普通切换，不影响导航 */
   function warmScene() {
+    if (idle) return;
     if (!sceneEnabled) return;
     if (!sceneVideo || sceneFailed || sceneBusy) return;
     if (sceneVideo.preload === "auto") return;
@@ -1201,6 +1202,12 @@
   }
   if (document.readyState === "complete") scheduleWarm();
   else window.addEventListener("load", scheduleWarm);
+
+  /* 失焦时不拉那 373KB：用户一开页面就切去直播的话，这段下载纯属跟直播抢带宽。
+     等回到本页再预热，第一次转场还有 readyState<2 的 1.4s 兜底。 */
+  document.addEventListener("vsl:idlechange", function (e) {
+    if (!e.detail.idle) warmScene();
+  });
 
   function runScene(swap) {
     if (!sceneUsable()) { swap(); return; }
