@@ -37,6 +37,12 @@
   --font: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
   /* 数据、编号、拉丁小标签的字体：环境里没有等宽就退回系统字体，不影响可读性 */
   --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
+  /* 动效 token：组件过渡只认这一组曲线和时长；WAAPI 也从 JS 读同一份 --ease */
+  --ease: cubic-bezier(.22,.72,.28,1);
+  --ease-pop: cubic-bezier(.34,1.56,.64,1);
+  --dur-1: 160ms;
+  --dur-2: 260ms;
+  --dur-3: 420ms;
   /* 环境光斑 B 的颜色。日间是浅粉，深夜偏紫，两套新皮肤各自换掉 */
   --orb-b: rgba(255, 185, 205, 0.35);
   --flash-1: rgba(255, 238, 244, 0.78);
@@ -141,7 +147,7 @@ body.palette-open {
   margin-top: 1px;
   transform: translateX(-50%);
   opacity: 0;
-  transition: left 0.08s linear, opacity 0.22s ease;
+  transition: left 0.08s linear, opacity var(--dur-1) var(--ease);
   /* 素材本身是淡粉白色，浅底上会糊成一片，先用白晕把它从背景里拉出来再叠阴影 */
   filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.95)) drop-shadow(0 2px 4px rgba(58, 20, 42, 0.3));
 }
@@ -291,7 +297,7 @@ html[data-theme="night"] .stars {
   background: var(--surface);
   color: var(--text);
   cursor: pointer;
-  transition: transform 0.25s ease, border-color 0.25s ease, background-color 0.25s ease;
+  transition: transform var(--dur-2) var(--ease), border-color var(--dur-2) var(--ease), background-color var(--dur-2) var(--ease);
 }
 
 .icon-btn:hover {
@@ -347,7 +353,7 @@ html[data-theme="p5"] .icon-btn .icon-star {
   border: 1px solid var(--border);
   background: var(--surface);
   box-shadow: var(--shadow);
-  animation: popIn 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: popIn var(--dur-1) var(--ease) both;
 }
 
 .theme-menu__label {
@@ -376,7 +382,7 @@ html[data-theme="p5"] .icon-btn .icon-star {
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: background-color 0.2s ease, border-color 0.2s ease;
+  transition: background-color var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease);
 }
 
 .theme-option:hover {
@@ -447,7 +453,7 @@ html[data-theme="p5"] .icon-btn .icon-star {
   stroke-width: 1.6;
   stroke-linecap: round;
   stroke-linejoin: round;
-  transition: opacity 0.25s ease;
+  transition: opacity var(--dur-2) var(--ease);
 }
 
 #sceneToggle .icon-scene__slash {
@@ -605,7 +611,7 @@ html[data-theme="night"] .stage__poses {
   height: 3px;
   border-radius: 2px;
   background: var(--border);
-  transition: background 0.35s ease, width 0.35s ease;
+  transition: background var(--dur-2) var(--ease), width var(--dur-2) var(--ease);
 }
 
 .stage__tick.is-active {
@@ -812,7 +818,7 @@ kbd {
   stroke: var(--muted);
   stroke-width: 1.8;
   stroke-linecap: round;
-  transition: stroke 0.25s ease;
+  transition: stroke var(--dur-2) var(--ease);
 }
 
 .search:focus-within .search__icon {
@@ -831,7 +837,7 @@ kbd {
   font-size: 14px;
   outline: none;
   box-shadow: var(--shadow);
-  transition: border-color 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease;
+  transition: border-color var(--dur-2) var(--ease), transform var(--dur-2) var(--ease), box-shadow var(--dur-2) var(--ease);
 }
 
 .search input::placeholder {
@@ -984,7 +990,7 @@ kbd {
   font-size: 12px;
   cursor: pointer;
   box-shadow: 0 6px 18px rgba(var(--shadow-rgb), 0.04);
-  transition: border-color 0.25s ease, transform 0.25s ease;
+  transition: border-color var(--dur-2) var(--ease), transform var(--dur-2) var(--ease);
 }
 
 .dropdown__trigger:hover,
@@ -1013,7 +1019,7 @@ kbd {
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
-  transition: transform 0.25s ease;
+  transition: transform var(--dur-2) var(--ease);
 }
 
 .dropdown.is-open .dropdown__chevron {
@@ -1033,7 +1039,7 @@ kbd {
   border: 1px solid var(--border);
   background: var(--surface);
   box-shadow: var(--shadow);
-  animation: popIn 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: popIn var(--dur-1) var(--ease) both;
 }
 
 .dropdown--search .dropdown__panel {
@@ -1102,7 +1108,7 @@ kbd {
   font-size: 12px;
   text-align: left;
   cursor: pointer;
-  transition: background-color 0.2s ease, color 0.2s ease;
+  transition: background-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
 }
 
 .dropdown__option:hover {
@@ -1148,7 +1154,7 @@ kbd {
   box-shadow: 0 4px 16px rgba(var(--shadow-rgb), 0.04);
   cursor: pointer;
   overflow: hidden;
-  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.3s ease, box-shadow 0.3s ease;
+  transition: transform var(--dur-2) var(--ease), border-color var(--dur-2) var(--ease), box-shadow var(--dur-2) var(--ease);
 }
 
 .row::before {
@@ -1159,7 +1165,7 @@ kbd {
   background: var(--accent);
   transform: scaleY(0);
   transform-origin: center;
-  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: transform var(--dur-2) var(--ease);
 }
 
 .row:hover {
@@ -1180,7 +1186,7 @@ kbd {
   color: var(--muted);
   letter-spacing: 0.02em;
   opacity: 0.55;
-  transition: opacity 0.3s ease, color 0.3s ease, transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: opacity var(--dur-2) var(--ease), color var(--dur-2) var(--ease), transform var(--dur-2) var(--ease);
 }
 
 .row:hover .row__index,
@@ -1257,7 +1263,7 @@ kbd {
   color: var(--muted);
   opacity: 0;
   transform: translateX(-6px);
-  transition: all 0.3s ease;
+  transition: all var(--dur-2) var(--ease);
 }
 
 .row:hover .row__copy,
@@ -1274,7 +1280,7 @@ kbd {
   stroke-width: 1.7;
   stroke-linecap: round;
   stroke-linejoin: round;
-  transition: opacity 0.2s ease, transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: opacity var(--dur-1) var(--ease), transform var(--dur-2) var(--ease);
 }
 
 .row__copy .row__done-icon {
@@ -1312,7 +1318,7 @@ kbd {
 }
 
 .reveal {
-  animation: fadeUp 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: fadeUp 0.7s var(--ease) both;
   animation-delay: calc(var(--i, 0) * 55ms);
 }
 
@@ -1418,7 +1424,7 @@ kbd {
   opacity: 0;
   visibility: hidden;
   transform: translateY(16px) scale(0.88);
-  transition: opacity 0.26s ease, transform 0.26s cubic-bezier(0.34, 1.56, 0.64, 1), visibility 0.26s;
+  transition: opacity var(--dur-2) var(--ease), transform var(--dur-2) var(--ease-pop), visibility var(--dur-2);
 }
 
 .to-top.is-visible {
@@ -1470,7 +1476,7 @@ html[data-theme="night"] .to-top {
   font-size: 13px;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.3s ease, transform 0.3s ease;
+  transition: opacity var(--dur-2) var(--ease), transform var(--dur-2) var(--ease);
 }
 
 .toast.is-visible {
@@ -1488,7 +1494,7 @@ html[data-theme="night"] .to-top {
   z-index: 85;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.28s ease;
+  transition: opacity var(--dur-2) var(--ease);
 }
 .scene.is-on {
   opacity: 1;
@@ -1607,7 +1613,7 @@ html.scene-transitioning {
   inset: 0;
   background: rgba(30, 18, 28, 0.42);
   backdrop-filter: blur(6px);
-  animation: fadeIn 0.2s ease both;
+  animation: fadeIn var(--dur-1) var(--ease) both;
 }
 
 @keyframes fadeIn {
@@ -1623,7 +1629,7 @@ html.scene-transitioning {
   border: 1px solid var(--border);
   background: var(--surface);
   box-shadow: 0 30px 90px rgba(40, 20, 35, 0.28);
-  animation: popIn 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: popIn var(--dur-2) var(--ease) both;
 }
 
 .palette__input-wrap {
@@ -1745,7 +1751,7 @@ html.scene-transitioning {
    三个页面在同一份文档里，切换只切 hidden。进入动画只做一次位移+模糊，
    干净利落，避免翻页时出现"整站重载"的顿感。 */
 .view.is-entering {
-  animation: pageIn 420ms cubic-bezier(0.22, 0.72, 0.28, 1) both;
+  animation: pageIn 420ms var(--ease) both;
 }
 
 @keyframes pageIn {
@@ -1928,7 +1934,7 @@ html.scene-transitioning {
 }
 
 .view.is-entering .pcard {
-  animation: fadeUp 560ms cubic-bezier(0.22, 0.72, 0.28, 1) both;
+  animation: fadeUp 560ms var(--ease) both;
   animation-delay: calc(var(--i, 0) * 55ms + 90ms);
 }
 
@@ -1990,7 +1996,7 @@ html.scene-transitioning {
 }
 
 .view.is-entering .spec {
-  animation: fadeUp 520ms cubic-bezier(0.22, 0.72, 0.28, 1) both;
+  animation: fadeUp 520ms var(--ease) both;
   animation-delay: calc(var(--i, 0) * 40ms + 70ms);
 }
 
@@ -2175,7 +2181,7 @@ html.scene-transitioning {
   font-size: 11.5px;
   font-weight: 600;
   text-decoration: none;
-  transition: border-color 0.22s ease, color 0.22s ease, transform 0.22s ease;
+  transition: border-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
 }
 
 .plink svg {
@@ -2217,7 +2223,7 @@ html.scene-transitioning {
   font-weight: 600;
   text-decoration: none;
   box-shadow: 0 12px 26px rgba(var(--accent-rgb), 0.26);
-  transition: transform 0.24s ease, box-shadow 0.24s ease, background-color 0.24s ease;
+  transition: transform var(--dur-2) var(--ease), box-shadow var(--dur-2) var(--ease), background-color var(--dur-2) var(--ease);
 }
 
 .pcta__btn svg {
@@ -2577,8 +2583,8 @@ html[data-theme="p5"] .stage__poses {
   font-family: var(--font-mono);
   opacity: 1;
   transform: skewX(-9deg);
-  transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease,
-    transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: background-color var(--dur-2) var(--ease), color var(--dur-2) var(--ease), border-color var(--dur-2) var(--ease),
+    transform var(--dur-2) var(--ease);
 }
 
 :where(html[data-theme="p5"]) .row:hover .row__index,
@@ -2974,6 +2980,24 @@ html[data-theme="p5"] .stage__poses {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+  /* 只压时长不够，位移仍在悄悄挪元素。点名关掉装饰性位移；
+     用于居中/定位的 transform（舞台工具栏、下拉面板）不在这里 */
+  .reveal,
+  .orb,
+  .pulse,
+  .row,
+  .row::before,
+  .row__index,
+  .row__copy,
+  .row__copy svg,
+  .row__copy .row__done-icon,
+  .stage__set,
+  .stage__copy > *,
+  .plink,
+  .pcta__btn,
+  .icon-btn {
+    transform: none !important;
   }
   ::view-transition-group(root),
   ::view-transition-old(root),

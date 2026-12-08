@@ -17,6 +17,11 @@
   var currentPage = null;
 
   var root = document.documentElement;
+  /* WAAPI 的 easing 不吃 var()，直接从 CSS 读同一份曲线，别让 JS 和 CSS 各跑一套 */
+  var MOTION_EASE = (function () {
+    var value = window.getComputedStyle(root).getPropertyValue("--ease").trim();
+    return value || "cubic-bezier(.22,.72,.28,1)";
+  })();
   var list = document.getElementById("list");
   var empty = document.getElementById("empty");
   var search = document.getElementById("search");
@@ -251,7 +256,7 @@
         img.decoding = "async";
         /* 图到位后淡入，别让空白槽突然蹦出一个人 */
         img.style.opacity = "0";
-        img.style.transition = "opacity 240ms ease";
+        img.style.transition = "opacity var(--dur-2) var(--ease)";
         function mark() { img.style.opacity = "1"; }
         img.addEventListener("load", mark, { once: true });
         img.addEventListener("error", mark, { once: true });
@@ -448,7 +453,7 @@
            加模糊、提亮、微缩、降透明度。duration 比新套长，等散完再收。 */
         var DUR = 560;
         var FADE = 760;
-        var EASE = "cubic-bezier(.22,.61,.36,1)";
+        var EASE = MOTION_EASE;
         built.el.animate(
           [
             { transform: "translate3d(100%,0,0)", opacity: 0.35 },
