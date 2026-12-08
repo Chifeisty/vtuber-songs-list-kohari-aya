@@ -537,6 +537,20 @@ main {
   filter: drop-shadow(0 24px 46px rgba(var(--shadow-rgb), 0.14));
 }
 
+/* 立在光里：跟着主题色走的一团柔光，纯 CSS，不新增请求。
+   放在 sets 下面，立绘的透明区也能透出来。 */
+.stage__poses::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 16% 4% -4%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 58%,
+    color-mix(in srgb, var(--accent) 26%, transparent), transparent 68%);
+  filter: blur(30px);
+  pointer-events: none;
+}
+
 /* 深夜穿地雷系外套：压暗压冷，像安全屋那盏灯下的一张旧照。
    去饱和要够，否则粉色在深蓝背景上会浮起来，像贴纸没贴牢 */
 html[data-theme="night"] .stage__poses {
@@ -611,26 +625,35 @@ html[data-theme="night"] .stage__poses {
   pointer-events: none;
 }
 
+/* 一条连续细线做进度，刻度只留细小的分隔标记。
+   --stage-p 由舞台的同一个 p 写入，位置和姿势切换永远同步。 */
 .stage__meter {
   position: absolute;
   left: 50%;
   bottom: clamp(16px, 3vh, 34px);
   transform: translateX(-50%);
   display: flex;
-  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  width: min(240px, 58vw);
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--accent) var(--stage-p, 0%), var(--border) 0);
   z-index: 2;
 }
 
 .stage__tick {
-  width: 20px;
-  height: 3px;
-  border-radius: 2px;
-  background: var(--border);
-  transition: background var(--dur-2) var(--ease), width var(--dur-2) var(--ease);
+  position: relative;
+  width: 2px;
+  height: 9px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--bg) 72%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--border) 70%, transparent);
+  transition: background var(--dur-2) var(--ease), height var(--dur-2) var(--ease);
 }
 
 .stage__tick.is-active {
-  width: 34px;
+  height: 13px;
   background: var(--accent);
 }
 

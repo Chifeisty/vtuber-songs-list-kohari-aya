@@ -394,6 +394,8 @@
          位移量按屏宽取，窄屏在 CSS 里已经改成居中，不参与这条。 */
       var travel = Math.min(window.innerWidth * 0.24, 360);
       layer.style.setProperty("--stage-shift", (-p * travel).toFixed(1) + "px");
+      /* 刻度条用同一份进度画连续填充，不再靠"第几格亮"猜位置 */
+      if (meter) meter.style.setProperty("--stage-p", (p * 100).toFixed(2) + "%");
 
       if (cue) {
         cue.style.opacity = p > 0.62 ? Math.min(1, (p - 0.62) / 0.2).toFixed(2) : "0";
