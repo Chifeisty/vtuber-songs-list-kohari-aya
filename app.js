@@ -372,9 +372,10 @@
         var pos = p * (n - 1);
         var i = Math.min(n - 2, Math.floor(pos));
         var f = pos - i;
-        /* 段内前 55% 保持当前姿势，后 45% 换下一张；缓动收得陡一点，
-           两张同时露出半截的时期很短，不会留下"两个半透明人" */
-        var t = f <= 0.55 ? 0 : (f - 0.55) / 0.45;
+        /* 段内前 70% 稳稳停在当前姿势，只在后 30% 完成擦除。
+           窗口越窄，用户越不容易停在"两张半截人"的中间态；
+           真停住了还有下面的 snapToPose 负责归位。 */
+        var t = f <= 0.7 ? 0 : (f - 0.7) / 0.3;
         t = t * t * (3 - 2 * t);
 
         for (var k = 0; k < n; k++) {
@@ -540,7 +541,39 @@
         if (Math.abs(p - lastP) < 0.0008) return;
         lastP = p;
         paint(p);
+        scheduleSnap();
       });
+    }
+
+    /* 滚动停下后如果恰好卡在两张姿势的擦除中间，自动归位到最近那张的
+       稳定区。不然一松手就是两个半截人拼在一起，怎么看都像坏了。
+       稳定中心取每段的 0.35：擦除结束还有一截缓冲，不会一归位就又开切。 */
+    var snapTimer = 0;
+    var snapping = false;
+
+    function snapToPose() {
+      if (!live || snapping || root.getAttribute("data-page") !== "goat") return;
+      var n = imgs.length;
+      if (n < 2) return;
+      var p = (window.scrollY - top) / range;
+      /* 舞台两端的尽头不归位，否则用户想滚去页尾会被拽回来 */
+      if (p < 0.02 || p > 0.98) return;
+      var pos = p * (n - 1);
+      var i = Math.min(n - 2, Math.floor(pos));
+      var f = pos - i;
+      if (f <= 0.7 || f >= 1) return;
+      var targetPos = Math.min(n - 1, (f > 0.85 ? i + 1 : i) + 0.35);
+      var targetY = top + (targetPos / (n - 1)) * range;
+      snapping = true;
+      window.scrollTo({ top: targetY, behavior: reduce ? "auto" : "smooth" });
+      /* 平滑滚动期间会持续触发 scroll，用标志挡住重复归位；
+         时间兜底防止 scrollend 在某些浏览器不兑现 */
+      window.setTimeout(function () { snapping = false; }, reduce ? 60 : 620);
+    }
+
+    function scheduleSnap() {
+      window.clearTimeout(snapTimer);
+      snapTimer = window.setTimeout(snapToPose, 220);
     }
 
     function onResize() {
@@ -559,6 +592,9 @@
       window.addEventListener("scroll", onScroll, { passive: true });
       window.addEventListener("resize", onResize, { passive: true });
       document.addEventListener("vsl:pagechange", function () {
+        /* 离开 goat 后别再归位，不然下一页滚到一半会被拽回舞台 */
+        window.clearTimeout(snapTimer);
+        snapping = false;
         /* 切回歌单时 stage 刚从 hidden 里出来，几何要重量 */
         requestAnimationFrame(onResize);
       });
