@@ -27,15 +27,29 @@
      常驻动画继续跑会抢合成线程，直播就卡成静帧。失焦即全部暂停，
      回来自动恢复——不新增开关，也不该让用户手动管这件事。 */
   var idle = false;
+  var blurred = false;
+  var hidden = false;
   function setIdle(next) {
     if (idle === next) return;
     idle = next;
     root.classList.toggle("is-idle", next);
     document.dispatchEvent(new CustomEvent("vsl:idlechange", { detail: { idle: next } }));
   }
-  window.addEventListener("blur", function () { setIdle(true); });
-  window.addEventListener("focus", function () { setIdle(false); });
-  document.addEventListener("visibilitychange", function () { setIdle(document.hidden); });
+  /* 窗口失焦和标签隐藏是两件事：双屏时切去直播窗口，标签仍可见但窗口 blur；
+     单屏切标签则是窗口还在、标签 hidden。任一成立就该降频，不能互相覆盖。
+     两个标志分开维护，不靠运行时的 hasFocus()——某些窗口管理器下它不可靠。 */
+  function syncIdle() { setIdle(blurred || hidden); }
+  window.addEventListener("blur", function () { blurred = true; syncIdle(); });
+  window.addEventListener("focus", function () { blurred = false; syncIdle(); });
+  document.addEventListener("visibilitychange", function () {
+    hidden = document.hidden;
+    syncIdle();
+  });
+  /* 初始推断一次：后台打开的新标签没有 focus 事件，靠 hasFocus 直接进 idle。
+     只在初始化读这一回，后续全靠事件维护。 */
+  blurred = !document.hasFocus();
+  hidden = document.hidden;
+  syncIdle();
 
   var list = document.getElementById("list");
   var empty = document.getElementById("empty");
