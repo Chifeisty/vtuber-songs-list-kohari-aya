@@ -82,6 +82,7 @@ body {
   color: var(--text);
   background: var(--bg);
   -webkit-font-smoothing: antialiased;
+  font-kerning: normal;
   /* 触屏自带的灰块与我们自己的按压反馈冲突，关掉 */
   -webkit-tap-highlight-color: transparent;
   /* 全站不给原生拖选：整行复制是唯一入口，拖选反而会把一排歌名带成蓝底，
@@ -682,6 +683,9 @@ html[data-theme="night"] .stage__poses {
   line-height: 1.08;
   letter-spacing: -0.04em;
   font-weight: 800;
+  /* 标题断行交给浏览器均衡，别让末行只剩两个字；中文标点不落行首 */
+  text-wrap: balance;
+  line-break: strict;
 }
 
 .hero__line {
@@ -707,6 +711,7 @@ html[data-theme="night"] .stage__poses {
   font-size: 15px;
   line-height: 1.75;
   color: var(--muted);
+  text-wrap: pretty;
 }
 
 .hero__meta {
@@ -732,6 +737,7 @@ html[data-theme="night"] .stage__poses {
 .pill b {
   color: var(--text);
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .dot {
@@ -1794,6 +1800,8 @@ html.scene-transitioning {
   font-size: clamp(24px, 3.4vw, 40px);
   line-height: 1.2;
   letter-spacing: -0.03em;
+  text-wrap: balance;
+  line-break: strict;
 }
 
 .goat__end p:not(.goat__end-kicker) {
@@ -1802,6 +1810,7 @@ html.scene-transitioning {
   font-size: 14px;
   line-height: 1.8;
   color: var(--muted);
+  text-wrap: pretty;
 }
 
 .phead {
@@ -1855,6 +1864,8 @@ html.scene-transitioning {
   line-height: 1.1;
   letter-spacing: -0.035em;
   font-weight: 800;
+  text-wrap: balance;
+  line-break: strict;
 }
 
 .promaji {
@@ -1949,6 +1960,7 @@ html.scene-transitioning {
   font-size: 13px;
   line-height: 1.9;
   color: var(--muted);
+  text-wrap: pretty;
 }
 
 .pcard__body p:last-child { margin-bottom: 0; }
@@ -2140,6 +2152,7 @@ html.scene-transitioning {
   font-size: 13px;
   line-height: 1.9;
   color: var(--muted);
+  text-wrap: pretty;
 }
 
 /* 资料出处与外链：虚线框，比正文卡片"轻"，读作脚注而不是内容 */
