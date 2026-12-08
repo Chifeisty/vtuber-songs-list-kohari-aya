@@ -28,7 +28,6 @@
         <button class="dropdown__trigger nav-trigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="切换页面">
           <span class="nav-trigger__icon" aria-hidden="true">
             <svg class="nav-icon nav-icon--songs" viewBox="0 0 24 24"><path d="M4 7h16M4 12h11M4 17h7"/></svg>
-            <svg class="nav-icon nav-icon--streamer" viewBox="0 0 24 24"><circle cx="12" cy="8.4" r="3.6"/><path d="M4.8 19.8c1.4-3.5 4.1-5.1 7.2-5.1s5.8 1.6 7.2 5.1"/></svg>
             <svg class="nav-icon nav-icon--about" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.4"/><path d="M12 11.2v5.1"/><path d="M12 7.8h.01"/></svg>
             <svg class="nav-icon nav-icon--goat" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 8 3.4 3L12 5l4.6 6L20 8l-1.4 10H5.4Z"/><path d="M5.4 18h13.2"/></svg>
           </span>
@@ -240,57 +239,6 @@
       </div>
     </section>
 
-    <!-- ============ 主播页：她是谁 ============ -->
-    <section class="view" id="viewStreamer" data-view="streamer" hidden>
-      <div class="pwrap" data-rail>
-        <header class="phead">
-          <div class="phead__copy">
-            <p class="peyebrow"><span class="pulse" aria-hidden="true"></span>STREAMER</p>
-            <h1 class="ptitle" id="streamerName">小针彩</h1>
-            <p class="promaji" id="streamerRomaji">Kohari Aya</p>
-            <p class="plede" id="streamerLede"></p>
-          </div>
-          <div class="phead__portrait" aria-hidden="true">
-            <img id="streamerPortrait" src="assets/portrait.webp" alt="">
-          </div>
-        </header>
-
-        <div class="specs" id="streamerFacts"></div>
-
-        <div class="pcards">
-          <article class="pcard pcard--wide" style="--i:0">
-            <h2 class="pcard__title">简介</h2>
-            <div class="pcard__body" id="streamerIntro"></div>
-            <ul class="pbrief" id="streamerBullets"></ul>
-          </article>
-          <article class="pcard" style="--i:1">
-            <h2 class="pcard__title">历程</h2>
-            <ol class="timeline" id="streamerTimeline"></ol>
-          </article>
-          <!-- 右列：逸闻短、出处更短，两条摞起来才和左边的历程齐平 -->
-          <div class="pstack">
-            <article class="pcard" style="--i:2">
-              <h2 class="pcard__title">逸闻</h2>
-              <ul class="ptrivia" id="streamerTrivia"></ul>
-            </article>
-
-            <div class="plinks">
-              <p class="plinks__note" id="streamerSource"></p>
-              <div class="plinks__row" id="streamerLinks"></div>
-            </div>
-          </div>
-        </div>
-
-        <div class="pcta">
-          <a class="pcta__btn" href="?page=songs" data-page-link="songs">
-            去点歌
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M12 6l6 6-6 6"/></svg>
-          </a>
-          <a class="pcta__btn pcta__btn--ghost" href="?page=about" data-page-link="about">关于本站</a>
-        </div>
-      </div>
-    </section>
-
     <!-- ============ 关于页：这个站怎么来的 ============ -->
     <section class="view" id="viewAbout" data-view="about" hidden>
       <div class="pwrap" data-rail>
@@ -338,7 +286,6 @@
             去点歌
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M12 6l6 6-6 6"/></svg>
           </a>
-          <a class="pcta__btn pcta__btn--ghost" href="?page=streamer" data-page-link="streamer">认识她</a>
           <span class="pcta__hint">按 <kbd>Ctrl</kbd> + <kbd>K</kbd> 可随时搜歌</span>
         </div>
       </div>

@@ -991,7 +991,6 @@ kbd {
 
 .dropdown--nav[data-page="songs"] .nav-icon--songs,
 .dropdown--nav[data-page="goat"] .nav-icon--goat,
-.dropdown--nav[data-page="streamer"] .nav-icon--streamer,
 .dropdown--nav[data-page="about"] .nav-icon--about {
   display: block;
 }
@@ -1923,20 +1922,6 @@ html.scene-transitioning {
   min-width: 0;
 }
 
-.phead__portrait {
-  position: relative;
-  z-index: 0;
-}
-
-.phead__portrait img {
-  display: block;
-  width: 100%;
-  max-height: 320px;
-  object-fit: contain;
-  filter: drop-shadow(0 18px 34px rgba(58, 20, 42, 0.18));
-  animation: portraitFloat 7s ease-in-out infinite alternate;
-}
-
 .peyebrow {
   display: inline-flex;
   align-items: center;
@@ -2012,20 +1997,6 @@ html.scene-transitioning {
   gap: 14px;
 }
 
-/* 简介这类通栏内容：横着读完，不在半格里折行 */
-.pcard--wide {
-  grid-column: span 2;
-}
-
-/* 右列把几张短卡摞起来：逸闻一条、出处一段，
-   加起来才和左边那份长长的历程齐平，不至于右半页空一大块 */
-.pstack {
-  display: grid;
-  align-content: start;
-  gap: 14px;
-  min-width: 0;
-}
-
 .pcard {
   padding: clamp(18px, 2.2vw, 26px);
   border: 1px solid var(--border);
@@ -2077,231 +2048,6 @@ html.scene-transitioning {
   font-size: 12.5px;
   line-height: 1.8;
   color: var(--muted);
-}
-
-/* ---- 主播页：设定条 ----
-   八格，2 行 4 列；label 在上、值在下，扫一眼就能读完一个人 */
-.specs {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-  margin-bottom: 14px;
-}
-
-.spec {
-  position: relative;
-  padding: 13px 16px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: var(--shadow);
-}
-
-.view.is-entering .spec {
-  animation: fadeUp 520ms var(--ease) both;
-  animation-delay: calc(var(--i, 0) * 40ms + 70ms);
-}
-
-.spec__label {
-  display: block;
-  font-size: 10.5px;
-  letter-spacing: 0.04em;
-  color: var(--muted);
-}
-
-.spec__value {
-  display: block;
-  margin-top: 4px;
-  font-size: 14.5px;
-  font-weight: 650;
-  letter-spacing: -0.01em;
-  font-variant-numeric: tabular-nums;
-}
-
-.spec__swatch {
-  position: absolute;
-  top: 14px;
-  right: 15px;
-  width: 12px;
-  height: 12px;
-  border-radius: 4px;
-  box-shadow: inset 0 0 0 1px rgba(43, 34, 48, 0.12);
-}
-
-/* 简介里的短条目：一个点一句，比整段好读 */
-.pbrief {
-  display: grid;
-  gap: 7px;
-  margin: 12px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.pbrief li {
-  position: relative;
-  padding-left: 14px;
-  font-size: 13px;
-  line-height: 1.85;
-  color: var(--muted);
-}
-
-.pbrief li::before {
-  content: "";
-  position: absolute;
-  top: 10px;
-  left: 1px;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--accent);
-  opacity: 0.75;
-}
-
-/* 历程：左日期、右一句，细线串成一根轴；末条不往下拖尾 */
-.timeline {
-  margin: 2px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.timeline li {
-  display: grid;
-  grid-template-columns: 74px minmax(0, 1fr);
-  gap: 14px;
-}
-
-.timeline__date {
-  padding-top: 1px;
-  font-size: 11.5px;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.01em;
-  color: var(--muted);
-}
-
-.timeline__text {
-  position: relative;
-  padding: 0 0 16px 15px;
-  font-size: 12.5px;
-  line-height: 1.8;
-  color: var(--muted);
-}
-
-.timeline li:last-child .timeline__text { padding-bottom: 0; }
-
-.timeline__text::before {
-  content: "";
-  position: absolute;
-  top: 6px;
-  bottom: 0;
-  left: 0;
-  width: 1px;
-  background: var(--border);
-}
-
-.timeline li:last-child .timeline__text::before {
-  bottom: auto;
-  height: 7px;
-}
-
-.timeline__text::after {
-  content: "";
-  position: absolute;
-  top: 5px;
-  left: -2px;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent);
-}
-
-/* 逸闻：一条也是"一段话"，用引文式的左边线托住，
-   比一张空荡荡的卡片更像刻意留白 */
-.ptrivia {
-  display: grid;
-  gap: 16px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.ptrivia li {
-  display: grid;
-  gap: 5px;
-  padding-left: 13px;
-  border-left: 2px solid color-mix(in srgb, var(--accent) 34%, transparent);
-}
-
-.ptrivia b {
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.ptrivia p {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.9;
-  color: var(--muted);
-  text-wrap: pretty;
-}
-
-/* 资料出处与外链：虚线框，比正文卡片"轻"，读作脚注而不是内容 */
-.plinks {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 16px;
-  padding: 13px 16px;
-  border: 1px dashed var(--border);
-  border-radius: var(--radius);
-}
-
-/* 窄列里说明先独占一行，链接掉到下一行，不要跟说明挤在一行 */
-.plinks__note {
-  flex: 1 1 100%;
-  margin: 0;
-  font-size: 11.5px;
-  line-height: 1.7;
-  color: var(--muted);
-}
-
-.plinks__row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.plink {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 12px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--surface);
-  color: var(--text);
-  font-size: 11.5px;
-  font-weight: 600;
-  text-decoration: none;
-  transition: border-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
-}
-
-.plink svg {
-  width: 12px;
-  height: 12px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.9;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  opacity: 0.6;
-}
-
-.plink:hover {
-  transform: translateY(-1px);
-  border-color: var(--accent);
-  color: var(--accent-deep);
 }
 
 .pcta {
@@ -2468,12 +2214,10 @@ html[data-theme="rhine"] {
 /* 数据用等宽：编号对齐、日期不跳，整页立刻像一份记录 */
 :where(html[data-theme="rhine"]) .row__index,
 :where(html[data-theme="rhine"]) .pstat b,
-:where(html[data-theme="rhine"]) .spec__value,
 :where(html[data-theme="rhine"]) .promaji,
 :where(html[data-theme="rhine"]) .dropdown__count,
 :where(html[data-theme="rhine"]) .hero__eyebrow,
-:where(html[data-theme="rhine"]) .peyebrow,
-:where(html[data-theme="rhine"]) .timeline__date {
+:where(html[data-theme="rhine"]) .peyebrow {
   font-family: var(--font-mono);
 }
 
@@ -2932,7 +2676,7 @@ html[data-theme="p5"] .stage__poses {
   /* 整行都可点击复制，按钮在窄屏是冗余的，让出空间给歌名 */
   .row__copy { display: none; }
 
-  /* ---- 主播页 ---- */
+  /* ---- 关于页 ---- */
   .pwrap { padding: 22px 16px 64px; }
 
   .phead {
@@ -2940,10 +2684,6 @@ html[data-theme="p5"] .stage__poses {
     gap: 0;
     margin-bottom: 20px;
   }
-  /* 窄屏不放立绘：它只能缩成压在标题上的剪影，反而让标题难读。
-     歌单页首屏已经有一张，这里不必重复。 */
-  .phead__portrait { display: none; }
-
   .ptitle {
     margin-top: 10px;
     font-size: clamp(28px, 8vw, 42px);
@@ -2962,54 +2702,9 @@ html[data-theme="p5"] .stage__poses {
   }
   .pstat { padding: 12px 14px; }
 
-  .specs {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-    margin-bottom: 10px;
-  }
-  .spec { padding: 11px 13px; }
-  .spec__value { font-size: 13.5px; }
-  .spec__swatch {
-    top: 12px;
-    right: 13px;
-    width: 10px;
-    height: 10px;
-  }
-
   .pcards {
     grid-template-columns: minmax(0, 1fr);
     gap: 10px;
-  }
-  /* 单列时"通栏"没有意义，不清掉会撑出两倍宽的格子 */
-  .pcard--wide { grid-column: auto; }
-
-  .timeline li {
-    grid-template-columns: 68px minmax(0, 1fr);
-    gap: 10px;
-  }
-  .timeline__date { font-size: 11px; }
-  .timeline__text {
-    padding-left: 13px;
-    font-size: 12px;
-  }
-  .pbrief li,
-  .ptrivia p {
-    font-size: 12.5px;
-    line-height: 1.8;
-  }
-
-  .pstack { gap: 10px; }
-
-  .plinks {
-    gap: 10px;
-    padding: 12px 13px;
-  }
-  /* 说明占满一行，链接另起一行，别挤成两截 */
-  .plinks__note { flex: 1 1 100%; }
-  .plink {
-    height: 30px;
-    padding: 0 10px;
-    font-size: 11px;
   }
   .pcard { padding: 16px; }
   .pcard__body p,
@@ -3108,7 +2803,6 @@ html[data-theme="p5"] .stage__poses {
   .row__copy .row__done-icon,
   .stage__set,
   .stage__copy > *,
-  .plink,
   .pcta__btn,
   .icon-btn {
     transform: none !important;

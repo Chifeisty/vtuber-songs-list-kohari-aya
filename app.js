@@ -5,13 +5,12 @@
   var data = window.STREAMER;
   if (!data || !Array.isArray(data.songs)) return;
 
-  /* 四个页面共用一套外壳，切换只换视图，不重新加载文档。
+  /* 三个页面共用一套外壳，切换只换视图，不重新加载文档。
      立绘舞台单独放在「炸虾是GOAT」，歌单页回归点歌本身；
-     主播页讲人，关于页讲站，两者职责别混：站点规则写在关于页。 */
+     关于页讲站。不设主播页——来这的都是粉丝，不需要再介绍她是谁。 */
   var PAGES = {
     songs: { label: "歌单", title: "点歌单", desc: "按语言、歌手筛选的曲目表" },
     goat: { label: "炸虾是GOAT", title: "炸虾是GOAT", desc: "滚动看她换姿势、换衣服" },
-    streamer: { label: "主播", title: "主播", desc: "她是谁，从哪来，都在做什么" },
     about: { label: "关于", title: "关于", desc: "这份歌单怎么来的，本站约定" }
   };
   var currentPage = null;
@@ -1055,7 +1054,7 @@
     }
   }
 
-  /* ---------- 左上角切换器：换的是页面，不是主播 ---------- */
+  /* ---------- 左上角切换器：换的是页面 ---------- */
   var navDropdown = document.getElementById("navDropdown");
   var navTrigger = navDropdown.querySelector(".dropdown__trigger");
   var navLabel = navDropdown.querySelector(".dropdown__value");
@@ -1065,7 +1064,6 @@
   var NAV_ICONS = {
     songs: '<svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h11M4 17h7"/></svg>',
     goat: '<svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 8 3.4 3L12 5l4.6 6L20 8l-1.4 10H5.4Z"/><path d="M5.4 18h13.2"/></svg>',
-    streamer: '<svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.4" r="3.6"/><path d="M4.8 19.8c1.4-3.5 4.1-5.1 7.2-5.1s5.8 1.6 7.2 5.1"/></svg>',
     about: '<svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.4"/><path d="M12 11.2v5.1"/><path d="M12 7.8h.01"/></svg>'
   };
 
@@ -1150,8 +1148,8 @@
   }
 
   /* ---------- 回歌单的重转场 ----------
-     只有「别的页 → 歌单」走这一步。主播页/关于页讲的是人和站，
-     看完了要回去点歌，那一刻值得一次重转场；平时的页间切换还是 420ms 位移+模糊。
+     只有「别的页 → 歌单」走这一步。看完 goat 页或关于页要回去点歌，
+     那一刻值得一次重转场；平时的页间切换还是 420ms 位移+模糊。
      素材缺失、浏览器不支持 VP9、用户开了减弱动效，三种情况都直接回落成普通切换，
      不能因为一个装饰性动画把导航卡住。 */
   var sceneLayer = document.getElementById("sceneLayer");
@@ -1368,117 +1366,6 @@
     setPage(target, { push: true });
   });
 
-  /* ---------- 主播页：公开资料 ----------
-     全部从 data.bio 读，页面里不写死一个人的任何信息：
-     fork 出去换主播，只要改数据文件，这里一行都不用动。 */
-  var EXT_ICON =
-    '<svg viewBox="0 0 24 24" aria-hidden="true">' +
-    '<path d="M14 4h6v6M20 4l-9 9"/>' +
-    '<path d="M18 14.5V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h4.5"/>' +
-    "</svg>";
-
-  function renderStreamerPage() {
-    var bio = data.bio || {};
-
-    document.getElementById("streamerName").textContent = data.name || "";
-    document.getElementById("streamerRomaji").textContent = data.romaji || "";
-    document.getElementById("streamerLede").textContent = bio.lede || data.tagline || "";
-
-    /* 设定条：label 在上、值在下，一眼扫完 */
-    var facts = document.getElementById("streamerFacts");
-    facts.replaceChildren();
-    (bio.facts || []).forEach(function (fact, index) {
-      var cell = document.createElement("div");
-      cell.className = "spec";
-      cell.style.setProperty("--i", String(index));
-
-      var label = document.createElement("span");
-      label.className = "spec__label";
-      label.textContent = fact.label;
-
-      var value = document.createElement("b");
-      value.className = "spec__value";
-      value.textContent = fact.value;
-
-      cell.appendChild(label);
-      cell.appendChild(value);
-
-      if (fact.swatch) {
-        var swatch = document.createElement("i");
-        swatch.className = "spec__swatch";
-        swatch.style.background = fact.value;
-        swatch.setAttribute("aria-hidden", "true");
-        cell.appendChild(swatch);
-      }
-      facts.appendChild(cell);
-    });
-
-    var intro = document.getElementById("streamerIntro");
-    intro.replaceChildren();
-    if (bio.intro && bio.intro.lead) {
-      var lead = document.createElement("p");
-      lead.textContent = bio.intro.lead;
-      intro.appendChild(lead);
-    }
-
-    var bullets = document.getElementById("streamerBullets");
-    bullets.replaceChildren();
-    ((bio.intro && bio.intro.bullets) || []).forEach(function (text) {
-      var li = document.createElement("li");
-      li.textContent = text;
-      bullets.appendChild(li);
-    });
-
-    var timeline = document.getElementById("streamerTimeline");
-    timeline.replaceChildren();
-    (bio.timeline || []).forEach(function (entry) {
-      var li = document.createElement("li");
-      var date = document.createElement("span");
-      date.className = "timeline__date";
-      date.textContent = entry.date;
-      var text = document.createElement("span");
-      text.className = "timeline__text";
-      text.textContent = entry.text;
-      li.appendChild(date);
-      li.appendChild(text);
-      timeline.appendChild(li);
-    });
-
-    var trivia = document.getElementById("streamerTrivia");
-    trivia.replaceChildren();
-    (bio.trivia || []).forEach(function (item) {
-      var li = document.createElement("li");
-      var title = document.createElement("b");
-      title.textContent = item.title;
-      var text = document.createElement("p");
-      text.textContent = item.text;
-      li.appendChild(title);
-      li.appendChild(text);
-      trivia.appendChild(li);
-    });
-
-    document.getElementById("streamerSource").textContent = bio.source || "";
-
-    var links = document.getElementById("streamerLinks");
-    links.replaceChildren();
-    (bio.links || []).forEach(function (link) {
-      var a = document.createElement("a");
-      a.className = "plink";
-      a.href = link.href;
-      /* 站外页面一律新标签打开，别把歌单页顶掉 */
-      a.target = "_blank";
-      a.rel = "noopener noreferrer";
-      a.insertAdjacentHTML("afterbegin", EXT_ICON);
-      a.appendChild(document.createTextNode(link.label));
-      links.appendChild(a);
-    });
-
-    var portrait = document.getElementById("streamerPortrait");
-    portrait.src = data.portrait || "";
-    portrait.alt = (data.name || "") + " 立绘";
-    portrait.closest(".phead__portrait").hidden = !data.portrait;
-  }
-
   /* ---------- 关于页：本站说明 + 歌单统计 ---------- */
   var MISSING_ARTIST = "未标注";
 
@@ -1526,7 +1413,6 @@
     });
   }
 
-  renderStreamerPage();
   renderAboutPage();
   setPage(pageFromUrl(), { animate: false });
 
