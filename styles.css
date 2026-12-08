@@ -2017,12 +2017,14 @@ html.scene-transitioning {
   color: var(--muted);
 }
 
-/* 四格数据条：数字先读，标签后跟上 */
+/* 四格数据条做成票根：顶部一道品牌色撕口，右上角编号，
+   数字等宽对齐。counter 纯 CSS 生成，数据变了不用改标号。 */
 .pstats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
   margin-bottom: 14px;
+  counter-reset: stat;
 }
 
 .pstat {
@@ -2035,6 +2037,31 @@ html.scene-transitioning {
   border-radius: var(--radius);
   background: var(--surface);
   box-shadow: var(--shadow);
+  counter-increment: stat;
+  overflow: hidden;
+}
+
+.pstat::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 12%, transparent));
+  opacity: 0.45;
+  transition: opacity var(--dur-2) var(--ease);
+}
+
+.pstat:hover::before { opacity: 1; }
+
+.pstat::after {
+  content: "0" counter(stat);
+  position: absolute;
+  top: 13px;
+  right: 15px;
+  font: 10px/1 var(--font-mono);
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  opacity: 0.45;
 }
 
 .pstat b {
@@ -2042,6 +2069,7 @@ html.scene-transitioning {
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.2;
+  font-variant-numeric: tabular-nums;
 }
 
 .pstat span {

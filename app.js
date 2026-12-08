@@ -1414,6 +1414,36 @@
   }
 
   renderAboutPage();
+
+  /* 数据进场滚动：用 IntersectionObserver 而不是直接跑，
+     关于页初始是 hidden 的，提前数完用户就看不到那一下了。
+     日期不是纯数字，不参与；减弱动效直接保留最终值。 */
+  if (window.IntersectionObserver && !(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)) {
+    var countObserver = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (!entry.isIntersecting) return;
+        countObserver.unobserve(entry.target);
+        var el = entry.target;
+        var target = parseInt(el.textContent.replace(/[^\d]/g, ""), 10);
+        if (!isFinite(target) || target <= 0) return;
+        var started = 0;
+        el.textContent = "0";
+        function tick(now) {
+          if (!started) started = now;
+          var k = Math.min((now - started) / 620, 1);
+          var eased = 1 - Math.pow(1 - k, 3);
+          el.textContent = String(Math.round(target * eased));
+          if (k < 1) window.requestAnimationFrame(tick);
+          else el.textContent = String(target);
+        }
+        window.requestAnimationFrame(tick);
+      });
+    }, { threshold: 0.6 });
+    ["statSongs", "statArtists", "statMissing"].forEach(function (id) {
+      countObserver.observe(document.getElementById(id));
+    });
+  }
+
   setPage(pageFromUrl(), { animate: false });
 
   function syncPaletteActive() {
