@@ -2258,6 +2258,39 @@ html.scene-transitioning {
   color: var(--muted);
 }
 
+/* 站点指纹：给这一页一个落款，等宽小字跟封印的环绕文字同一套语气 */
+.pfingerprint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 30px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  font: 10px/1.4 var(--font-mono);
+  letter-spacing: 0.1em;
+  color: var(--muted);
+}
+
+.pfingerprint b {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.pfingerprint__dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+.pfingerprint__sep {
+  width: 1px;
+  height: 10px;
+  background: var(--border);
+}
+
 /* ==========================================================================
    皮肤：莱茵生命 · 明日方舟（Rhine Lab）
    --------------------------------------------------------------------------

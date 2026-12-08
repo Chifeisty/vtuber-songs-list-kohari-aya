@@ -1387,6 +1387,7 @@
     document.getElementById("statArtists").textContent = String(Object.keys(artists).length);
     document.getElementById("statMissing").textContent = String(missing);
     document.getElementById("statUpdated").textContent = data.updatedAt || "—";
+    document.getElementById("brandHex").textContent = String(data.accent || "#FE688D").toUpperCase();
 
     document.getElementById("aboutLede").textContent =
       (data.profile && data.profile.lede) || data.tagline || "";
