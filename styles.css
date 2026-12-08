@@ -124,12 +124,21 @@ html.theme-transitioning *::after {
   transition: none !important;
 }
 
-/* 窗口失焦/标签隐藏：常驻动画全部停摆，把合成线程让给另一屏的直播。
+/* 窗口失焦/标签隐藏：把合成线程整个让给另一屏的直播。
+   animation-play-state 只冻结进度、层还在，合成器依旧每帧合成——
+   实测 blur 后仍有 15 层。装饰层直接 display:none 才会真正销毁层。
    只暂停 animation，不碰 transition——回来时的状态切换仍然顺滑。 */
 html.is-idle *,
 html.is-idle *::before,
 html.is-idle *::after {
   animation-play-state: paused !important;
+}
+
+/* 这两块是纯装饰的全屏层（含花瓣 canvas），失焦时连层一起撤掉。
+   它们 fixed 定位，不占布局；回来时花瓣 rAF 由 idlechange 重启。 */
+html.is-idle .ambient,
+html.is-idle .petals {
+  display: none !important;
 }
 
 /* 顶栏的大半径背景模糊是常驻 GPU 开销，失焦时换成实色 */
