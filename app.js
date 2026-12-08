@@ -1986,6 +1986,8 @@
     var rafId = 0;
     var lastTime = 0;
     var running = false;
+    /* 30fps 足够，60fps 只是白烧合成线程——双屏时那点空闲很重要 */
+    var FRAME_MS = 1000 / 30;
 
     function rand(a, b) { return a + Math.random() * (b - a); }
 
@@ -2027,13 +2029,15 @@
     }
 
     function frame(now) {
+      rafId = requestAnimationFrame(frame);
+      /* 跳过中间帧；dt 按两次真实绘制的间隔算，速度不会变慢 */
+      if (lastTime && now - lastTime < FRAME_MS) return;
       var dt = lastTime ? (now - lastTime) / 1000 : 0.016;
       lastTime = now;
       /* 切回标签页时 dt 会很大，钳住避免粒子瞬移 */
       if (dt > 0.05) dt = 0.05;
       step(dt);
       draw();
-      rafId = requestAnimationFrame(frame);
     }
 
     function step(dt) {
