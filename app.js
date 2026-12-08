@@ -22,6 +22,21 @@
     var value = window.getComputedStyle(root).getPropertyValue("--ease").trim();
     return value || "cubic-bezier(.22,.72,.28,1)";
   })();
+
+  /* 双屏场景：本页停在副屏、人去看另一屏的直播时，窗口会 blur。
+     常驻动画继续跑会抢合成线程，直播就卡成静帧。失焦即全部暂停，
+     回来自动恢复——不新增开关，也不该让用户手动管这件事。 */
+  var idle = false;
+  function setIdle(next) {
+    if (idle === next) return;
+    idle = next;
+    root.classList.toggle("is-idle", next);
+    document.dispatchEvent(new CustomEvent("vsl:idlechange", { detail: { idle: next } }));
+  }
+  window.addEventListener("blur", function () { setIdle(true); });
+  window.addEventListener("focus", function () { setIdle(false); });
+  document.addEventListener("visibilitychange", function () { setIdle(document.hidden); });
+
   var list = document.getElementById("list");
   var empty = document.getElementById("empty");
   var search = document.getElementById("search");
@@ -2102,9 +2117,9 @@
       start();
     }
 
-    document.addEventListener("visibilitychange", function () {
-      if (document.hidden) stop();
-      else start();
+    document.addEventListener("vsl:idlechange", function (e) {
+      if (e.detail.idle) stop();
+      else if (!document.hidden) start();
     });
 
     document.addEventListener("vsl:pagechange", measure);

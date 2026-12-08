@@ -124,6 +124,19 @@ html.theme-transitioning *::after {
   transition: none !important;
 }
 
+/* 窗口失焦/标签隐藏：常驻动画全部停摆，把合成线程让给另一屏的直播。
+   只暂停 animation，不碰 transition——回来时的状态切换仍然顺滑。 */
+html.is-idle *,
+html.is-idle *::before,
+html.is-idle *::after {
+  animation-play-state: paused !important;
+}
+
+/* 顶栏的大半径背景模糊是常驻 GPU 开销，失焦时换成实色 */
+html.is-idle .topbar {
+  backdrop-filter: none;
+}
+
 body.palette-open {
   overflow: hidden;
 }
