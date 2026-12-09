@@ -1273,8 +1273,8 @@ kbd {
 }
 
 /* ---------- 命运滚轮 · 复古 CRT 电视 ----------
-   外壳用 perspective + rotateY 做真 3D 侧倾，右下一条梯形当挤出面；
-   屏幕靠径向高光 + 暗角 + 扫描线装成凸透镜，字用 12px 像素字体子集。
+   机身正对镜头，靠右侧挤出面 + 投影表达厚度；屏幕用中心行放大 +
+   径向高光 + 暗角装成凸透镜。字用 12px 像素字体子集。
    滚轮逻辑没动：窗口里固定 7 槽，rAF 每帧只改一个 translateY，
    歌单涨到 500 首这一块也只做常数次更新。 */
 /* 字体只收了当前歌名/歌手/备注用到的 213 个字（7.4KB）。
@@ -1287,57 +1287,10 @@ kbd {
 }
 
 .reel {
-  --reel-h: 36px;
+  --reel-h: 42px;
   display: flex;
-  align-items: center;
-  gap: 18px;
-  margin-bottom: 26px;
-  padding: 12px 18px 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: 0 6px 18px rgba(var(--shadow-rgb), 0.04);
-}
-
-.reel__lead {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 10px;
-}
-
-.reel__icon {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  background: var(--accent-soft);
-  color: var(--accent-deep);
-}
-
-.reel__icon svg {
-  width: 18px;
-  height: 18px;
-  fill: currentColor;
-}
-
-.reel__label {
-  display: grid;
-  gap: 2px;
-}
-
-.reel__label b {
-  font-size: 13px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.reel__label i {
-  font-size: 11px;
-  font-style: normal;
-  color: var(--muted);
-  white-space: nowrap;
+  justify-content: center;
+  margin: 4px 0 26px;
 }
 
 /* 机壳。--tv-* 是这台电视自己的材质色，四套皮肤各自换掉 */
@@ -1351,69 +1304,38 @@ kbd {
   --tv-screen-b: #08130e;
   --tv-phosphor: #b9ffcf;
   position: relative;
-  flex: 0 0 auto;
-  width: 348px;
-  height: 140px;
-  margin: 16px 8px 10px 2px;
-  perspective: 900px;
-  perspective-origin: 58% 40%;
+  width: 272px;
+  height: 236px;
 }
-
-.tv__antenna {
-  position: absolute;
-  left: 44%;
-  top: -22px;
-  width: 0;
-  height: 0;
-}
-
-.tv__antenna::before,
-.tv__antenna::after {
-  content: "";
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  width: 4px;
-  height: 40px;
-  border-radius: 3px;
-  background: linear-gradient(to right, #6f6552, #cfc5ac 46%, #6b614e);
-  box-shadow: 0 1px 2px rgba(50, 38, 24, 0.3);
-}
-
-.tv__antenna::before { transform: rotate(-32deg); }
-.tv__antenna::after { transform: rotate(27deg); }
 
 .tv__case {
   position: absolute;
   inset: 0;
   display: flex;
-  gap: 9px;
-  padding: 13px 13px 16px 15px;
+  gap: 6px;
+  padding: 14px 14px 20px 14px;
   border: 1px solid var(--tv-line);
-  border-radius: 22px 24px 20px 20px;
+  border-radius: 18px 18px 14px 14px;
   background: linear-gradient(158deg, var(--tv-a) 0%, var(--tv-b) 58%, var(--tv-c) 100%);
   box-shadow:
     inset 0 2px 0 rgba(255, 255, 255, 0.8),
     inset 0 -5px 10px rgba(70, 54, 34, 0.22),
-    8px 9px 0 -2px var(--tv-side),
-    12px 17px 26px rgba(var(--shadow-rgb), 0.18);
-  transform: rotateY(-11deg) rotateX(4deg);
-  transform-style: preserve-3d;
+    7px 8px 0 -1px var(--tv-side),
+    12px 16px 24px rgba(var(--shadow-rgb), 0.18);
 }
 
-/* 右侧挤出面：一条斜切梯形，比再堆一层 box-shadow 更像真机箱 */
+/* 右侧挤出面：正视角下的一条深色边，给平视的机身一点厚度 */
 .tv__case::after {
   content: "";
   position: absolute;
-  top: 8px;
-  bottom: 10px;
-  right: -10px;
-  width: 11px;
-  border-radius: 0 9px 9px 0;
+  top: 10px;
+  bottom: 14px;
+  right: -8px;
+  width: 9px;
+  border-radius: 0 8px 8px 0;
   border: 1px solid var(--tv-line);
   border-left: 0;
   background: linear-gradient(90deg, var(--tv-c), var(--tv-side));
-  transform: skewY(26deg);
 }
 
 .tv__screen {
@@ -1423,25 +1345,25 @@ kbd {
   height: 100%;
   overflow: hidden;
   cursor: default;
-  border-radius: 26% / 17%;
-  background: radial-gradient(ellipse 115% 100% at 50% 48%, var(--tv-screen-a) 0%, var(--tv-screen-b) 78%);
+  border-radius: 14% / 10%;
+  background: radial-gradient(ellipse 118% 100% at 50% 48%, var(--tv-screen-a) 0%, var(--tv-screen-b) 78%);
   box-shadow:
     inset 0 0 0 3px rgba(38, 36, 30, 0.92),
-    inset 0 0 20px 8px rgba(0, 0, 0, 0.78),
+    inset 0 0 22px 9px rgba(0, 0, 0, 0.8),
     0 0 0 3px #b9ac90,
     0 0 0 5px rgba(60, 46, 28, 0.32),
-    0 0 20px rgba(var(--accent-rgb), 0.26);
+    0 0 22px rgba(var(--accent-rgb), 0.26);
 }
 
 /* CH 字样压在玻璃层下面，纯装饰，不参与点击 */
 .tv__screen::after {
   content: "CH 07";
   position: absolute;
-  right: 11px;
-  bottom: 5px;
+  right: 9px;
+  top: 7px;
   z-index: 1;
-  font: 12px "Ark Pixel", var(--font-mono);
-  color: rgba(185, 255, 207, 0.38);
+  font: 10px "Ark Pixel", var(--font-mono);
+  color: rgba(185, 255, 207, 0.3);
   pointer-events: none;
 }
 
@@ -1461,62 +1383,61 @@ kbd {
   opacity: 0.6;
 }
 
-/* 凸透镜：左上高光 + 四周暗角，中心那行看起来是鼓出来的 */
+/* 凸透镜：中心透明、四周压暗，配合中心行放大做出鼓起来的错觉 */
 .tv__glass {
   background:
-    radial-gradient(ellipse 58% 42% at 24% 10%, rgba(255, 255, 255, 0.26), transparent 70%),
-    radial-gradient(ellipse 96% 88% at 50% 50%, transparent 52%, rgba(0, 0, 0, 0.55) 100%),
-    radial-gradient(ellipse 130% 60% at 50% 118%, rgba(var(--accent-rgb), 0.14), transparent 70%);
+    radial-gradient(ellipse 50% 36% at 28% 10%, rgba(255, 255, 255, 0.32), transparent 68%),
+    radial-gradient(ellipse 92% 84% at 50% 48%, transparent 38%, rgba(0, 0, 0, 0.68) 100%),
+    radial-gradient(ellipse 130% 60% at 50% 116%, rgba(var(--accent-rgb), 0.16), transparent 70%);
 }
 
 .tv__panel {
-  flex: 0 0 54px;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  align-content: center;
-  gap: 8px 6px;
-  padding: 4px 2px;
+  flex: 0 0 48px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 4px 0 8px;
 }
 
-.tv__knob {
-  position: relative;
-  width: 20px;
-  height: 20px;
-  justify-self: center;
-  border: 1px solid rgba(60, 45, 30, 0.3);
+.tv__btn {
+  width: 50px;
+  height: 50px;
+  border: 2px solid rgba(255, 255, 255, 0.55);
   border-radius: 50%;
-  background: radial-gradient(circle at 36% 32%, #fff8e6 0 8%, #d9cdb2 30%, #8c7e63 70%, #5f543f 100%);
-  box-shadow: 0 2px 3px rgba(50, 38, 24, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  background: var(--accent);
+  color: #fff;
+  font: 700 22px "Ark Pixel", var(--font-mono);
+  line-height: 1;
+  cursor: pointer;
+  box-shadow:
+    0 6px 14px rgba(var(--accent-rgb), 0.42),
+    inset 0 -4px 8px rgba(0, 0, 0, 0.18),
+    inset 0 3px 6px rgba(255, 255, 255, 0.35);
+  transition: transform var(--dur-2) var(--ease), box-shadow var(--dur-2) var(--ease), opacity var(--dur-2) var(--ease);
 }
 
-.tv__knob::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: 3px;
-  width: 2px;
-  height: 7px;
-  border-radius: 1px;
-  background: #5c503c;
-  transform: translateX(-50%);
+.tv__btn:hover {
+  transform: scale(1.08);
+  box-shadow:
+    0 10px 22px rgba(var(--accent-rgb), 0.55),
+    inset 0 -4px 8px rgba(0, 0, 0, 0.18),
+    inset 0 3px 6px rgba(255, 255, 255, 0.4);
 }
 
-.tv__speaker {
-  grid-column: 1 / -1;
-  height: 26px;
-  border-radius: 4px;
-  opacity: 0.7;
-  background: repeating-linear-gradient(to bottom, rgba(70, 54, 34, 0.45) 0 2px, transparent 2px 5px);
+.tv__btn:disabled {
+  cursor: progress;
+  opacity: 0.72;
+  transform: none;
 }
 
 .tv__led {
-  grid-column: 1 / -1;
-  justify-self: center;
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: var(--accent);
-  box-shadow: 0 0 8px var(--accent);
+  box-shadow: 0 0 9px var(--accent);
 }
 
 .tv__feet {
@@ -1539,17 +1460,21 @@ kbd {
   will-change: transform, filter;
 }
 
+/* 凸透镜的主角：中心行真放大，上下两行缩小退远 */
 .reel__slot {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: 5px;
   height: var(--reel-h);
-  opacity: 0.24;
+  opacity: 0.18;
+  transform: scale(0.72);
+  transform-origin: center center;
 }
 
 .reel__slot.is-center {
   opacity: 1;
+  transform: scale(1.22);
 }
 
 .reel__slot b {
@@ -1557,7 +1482,7 @@ kbd {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font: 18px "Ark Pixel", var(--font-mono);
+  font: 20px "Ark Pixel", var(--font-mono);
   color: var(--tv-phosphor);
   text-shadow: 0 0 10px rgba(120, 255, 180, 0.22);
 }
@@ -1571,18 +1496,22 @@ kbd {
 
 .reel__slot.is-center b {
   color: #fff;
-  text-shadow: 0 0 14px rgba(160, 255, 205, 0.75);
+  text-shadow: 0 0 16px rgba(160, 255, 205, 0.82);
 }
 
-/* 落定那一下：中心行轻微过冲，像滚轮卡进齿槽 */
+.reel__slot.is-center span {
+  font-size: 11px;
+}
+
+/* 落定那一下：中心行再过冲一点，像滚轮卡进齿槽 */
 .reel.is-settled .reel__slot.is-center {
   animation: reelLock 380ms var(--ease-pop) both;
 }
 
 @keyframes reelLock {
-  0% { transform: scale(0.94); }
-  55% { transform: scale(1.04); }
-  100% { transform: scale(1); }
+  0% { transform: scale(1.12); }
+  55% { transform: scale(1.32); }
+  100% { transform: scale(1.22); }
 }
 
 /* 四套皮肤只换材质与荧光粉色，机的结构不动。
@@ -1620,63 +1549,7 @@ kbd {
   --tv-phosphor: #ffe566;
 }
 
-.reel__actions {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 8px;
-}
-
-.reel__btn {
-  height: 38px;
-  padding: 0 18px;
-  border: 1px solid transparent;
-  border-radius: 11px;
-  background: var(--accent);
-  color: #fff;
-  font: 600 13px var(--font);
-  cursor: pointer;
-  box-shadow: 0 8px 18px rgba(var(--accent-rgb), 0.22);
-  transition: transform var(--dur-2) var(--ease), box-shadow var(--dur-2) var(--ease), opacity var(--dur-2) var(--ease);
-}
-
-.reel__btn:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 12px 24px rgba(var(--accent-rgb), 0.3);
-}
-
-.reel__btn:disabled {
-  cursor: progress;
-  opacity: 0.7;
-  transform: none;
-}
-
-.reel__copy {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 38px;
-  padding: 0 12px;
-  border: 1px solid var(--border);
-  border-radius: 11px;
-  background: var(--surface-2);
-  color: var(--accent-deep);
-  font: 600 12px var(--font);
-  cursor: pointer;
-  transition: border-color var(--dur-2) var(--ease);
-}
-
-.reel__copy svg {
-  width: 14px;
-  height: 14px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.reel__copy:hover { border-color: var(--accent); }
+/* 随机按钮做进机身面板（.tv__btn），不再单独放一排按钮栏 */
 
 /* 给屏幕阅读器播报结果，视觉上不占位 */
 .sr-only {
@@ -2827,10 +2700,7 @@ html[data-theme="rhine"] {
 :where(html[data-theme="rhine"]) .icon-btn,
 :where(html[data-theme="rhine"]) .row__copy,
 :where(html[data-theme="rhine"]) .pcta__btn,
-:where(html[data-theme="rhine"]) .theme-option,
-:where(html[data-theme="rhine"]) .reel__btn,
-:where(html[data-theme="rhine"]) .reel__copy,
-:where(html[data-theme="rhine"]) .reel__icon {
+:where(html[data-theme="rhine"]) .theme-option {
   border-radius: 4px;
 }
 
@@ -3052,9 +2922,6 @@ html[data-theme="p5"] .stage__poses {
 :where(html[data-theme="p5"]) .pcard,
 :where(html[data-theme="p5"]) .pstat,
 :where(html[data-theme="p5"]) .pill,
-:where(html[data-theme="p5"]) .reel__btn,
-:where(html[data-theme="p5"]) .reel__copy,
-:where(html[data-theme="p5"]) .reel__icon,
 :where(html[data-theme="p5"]) .badge,
 :where(html[data-theme="p5"]) .search input,
 :where(html[data-theme="p5"]) .dropdown__trigger,
@@ -3291,30 +3158,13 @@ html[data-theme="p5"] .stage__poses {
     gap: 10px;
     margin-bottom: 16px;
   }
-  /* 滚轮条折成两行：题头与按钮一行，滚轮窗独占下一行 */
+  /* 机身本身就是控件，窄屏只缩小尺寸、不重排版 */
   .reel {
-    flex-wrap: wrap;
-    gap: 10px 12px;
-    margin-bottom: 18px;
-    padding: 10px 12px;
+    margin: 4px 0 18px;
   }
-  .reel__lead { flex: 1 1 auto; }
-  .reel__actions { margin-left: auto; }
   .tv {
-    order: 3;
-    flex: 1 0 100%;
-    width: 100%;
-    max-width: 348px;
-    height: 128px;
-    margin: 12px auto 6px;
-  }
-  .reel__icon {
-    width: 30px;
-    height: 30px;
-  }
-  .reel__btn,
-  .reel__copy {
-    height: 36px;
+    width: 256px;
+    height: 222px;
   }
 
   /* 父级已转纵向，这里的 flex-basis 会变成高度，必须清掉 */
@@ -3519,12 +3369,15 @@ html[data-theme="p5"] .stage__poses {
   .row__copy,
   .row__copy svg,
   .row__copy .row__done-icon,
-  .reel__slot.is-center,
   .stage__set,
   .stage__copy > *,
   .pcta__btn,
   .icon-btn {
     transform: none !important;
+  }
+  /* 中心行放大是静态视觉，不是动画，减弱动效下仍要保留；只关过冲 */
+  .reel.is-settled .reel__slot.is-center {
+    animation: none !important;
   }
   ::view-transition-group(root),
   ::view-transition-old(root),

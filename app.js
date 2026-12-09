@@ -953,7 +953,7 @@
     reelState.pos = 0;
     reelState.whole = -1;
     if (reelEl) reelEl.classList.remove("is-done", "is-settled");
-    if (reelBtn) { reelBtn.disabled = false; reelBtn.textContent = "摇一首"; }
+    if (reelBtn) { reelBtn.disabled = false; reelBtn.textContent = "摇"; }
     if (reelCopy) reelCopy.hidden = true;
     if (reelTrack) reelTrack.style.filter = "";
     reelDraw();
@@ -973,7 +973,7 @@
       void reelEl.offsetWidth;
       reelEl.classList.add("is-settled");
     }
-    if (reelBtn) { reelBtn.disabled = false; reelBtn.textContent = "再摇一次"; }
+    if (reelBtn) { reelBtn.disabled = false; reelBtn.textContent = "摇"; }
     if (reelCopy) reelCopy.hidden = !song;
     if (song && reelLive) reelLive.textContent = "抽中：" + song.title + "，" + song.artist;
   }
@@ -996,7 +996,7 @@
     reelState.whole = -1;
     if (reelEl) reelEl.classList.remove("is-done", "is-settled");
     if (reelCopy) reelCopy.hidden = true;
-    if (reelBtn) { reelBtn.disabled = true; reelBtn.textContent = "摇动中…"; }
+    if (reelBtn) { reelBtn.disabled = true; reelBtn.textContent = "…"; }
     if (reelLive) reelLive.textContent = "";
 
     var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
