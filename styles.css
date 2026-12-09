@@ -1272,17 +1272,27 @@ kbd {
   text-align: center;
 }
 
-/* ---------- 命运滚轮 ----------
-   一条窄栏，三栏布局：题头 / 滚轮窗 / 按钮。窗口里固定 7 个槽位，
-   每帧只改 track 的小数位移和整格时的文本，DOM 不随滚动增长——
-   就算歌单涨到 500 首，这一块也只做常数次更新。 */
+/* ---------- 命运滚轮 · 复古 CRT 电视 ----------
+   外壳用 perspective + rotateY 做真 3D 侧倾，右下一条梯形当挤出面；
+   屏幕靠径向高光 + 暗角 + 扫描线装成凸透镜，字用 12px 像素字体子集。
+   滚轮逻辑没动：窗口里固定 7 槽，rAF 每帧只改一个 translateY，
+   歌单涨到 500 首这一块也只做常数次更新。 */
+/* 字体只收了当前歌名/歌手/备注用到的 213 个字（7.4KB）。
+   往 streamer.js 加新歌后，新字会掉回系统字体——那时按同样字符表
+   重做一次子集即可，别把 780KB 的全量包搬上 Pages。 */
+@font-face {
+  font-family: "Ark Pixel";
+  src: url("assets/fonts/ark-pixel-subset.woff2") format("woff2");
+  font-display: swap;
+}
+
 .reel {
-  --reel-h: 52px;
+  --reel-h: 36px;
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 18px;
   margin-bottom: 26px;
-  padding: 12px 16px;
+  padding: 12px 18px 14px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
@@ -1330,35 +1340,199 @@ kbd {
   white-space: nowrap;
 }
 
-/* 只露出中间一行多一点，上下两格靠 .is-center 的透明度退远。
-   两条发丝线是"窗口框"，不占额外请求。没用 mask：三档透明度已经够，
-   少一层裁剪就少一个变量。 */
-.reel__window {
+/* 机壳。--tv-* 是这台电视自己的材质色，四套皮肤各自换掉 */
+.tv {
+  --tv-a: #f5ecd7;
+  --tv-b: #ddcfb0;
+  --tv-c: #ab9e80;
+  --tv-side: #8d7f66;
+  --tv-line: rgba(70, 54, 34, 0.24);
+  --tv-screen-a: #16291f;
+  --tv-screen-b: #08130e;
+  --tv-phosphor: #b9ffcf;
+  position: relative;
+  flex: 0 0 auto;
+  width: 348px;
+  height: 140px;
+  margin: 16px 8px 10px 2px;
+  perspective: 900px;
+  perspective-origin: 58% 40%;
+}
+
+.tv__antenna {
+  position: absolute;
+  left: 44%;
+  top: -22px;
+  width: 0;
+  height: 0;
+}
+
+.tv__antenna::before,
+.tv__antenna::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 4px;
+  height: 40px;
+  border-radius: 3px;
+  background: linear-gradient(to right, #6f6552, #cfc5ac 46%, #6b614e);
+  box-shadow: 0 1px 2px rgba(50, 38, 24, 0.3);
+}
+
+.tv__antenna::before { transform: rotate(-32deg); }
+.tv__antenna::after { transform: rotate(27deg); }
+
+.tv__case {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  gap: 9px;
+  padding: 13px 13px 16px 15px;
+  border: 1px solid var(--tv-line);
+  border-radius: 22px 24px 20px 20px;
+  background: linear-gradient(158deg, var(--tv-a) 0%, var(--tv-b) 58%, var(--tv-c) 100%);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.8),
+    inset 0 -5px 10px rgba(70, 54, 34, 0.22),
+    8px 9px 0 -2px var(--tv-side),
+    12px 17px 26px rgba(var(--shadow-rgb), 0.18);
+  transform: rotateY(-11deg) rotateX(4deg);
+  transform-style: preserve-3d;
+}
+
+/* 右侧挤出面：一条斜切梯形，比再堆一层 box-shadow 更像真机箱 */
+.tv__case::after {
+  content: "";
+  position: absolute;
+  top: 8px;
+  bottom: 10px;
+  right: -10px;
+  width: 11px;
+  border-radius: 0 9px 9px 0;
+  border: 1px solid var(--tv-line);
+  border-left: 0;
+  background: linear-gradient(90deg, var(--tv-c), var(--tv-side));
+  transform: skewY(26deg);
+}
+
+.tv__screen {
   position: relative;
   flex: 1 1 auto;
   min-width: 0;
-  height: calc(var(--reel-h) * 1.8);
+  height: 100%;
   overflow: hidden;
   cursor: default;
+  border-radius: 26% / 17%;
+  background: radial-gradient(ellipse 115% 100% at 50% 48%, var(--tv-screen-a) 0%, var(--tv-screen-b) 78%);
+  box-shadow:
+    inset 0 0 0 3px rgba(38, 36, 30, 0.92),
+    inset 0 0 20px 8px rgba(0, 0, 0, 0.78),
+    0 0 0 3px #b9ac90,
+    0 0 0 5px rgba(60, 46, 28, 0.32),
+    0 0 20px rgba(var(--accent-rgb), 0.26);
 }
 
-.reel__window::before,
-.reel__window::after {
+/* CH 字样压在玻璃层下面，纯装饰，不参与点击 */
+.tv__screen::after {
+  content: "CH 07";
+  position: absolute;
+  right: 11px;
+  bottom: 5px;
+  z-index: 1;
+  font: 12px "Ark Pixel", var(--font-mono);
+  color: rgba(185, 255, 207, 0.38);
+  pointer-events: none;
+}
+
+.reel.is-done .tv__screen { cursor: pointer; }
+
+.tv__scan,
+.tv__glass {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.tv__scan {
+  background: repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0.2) 0 1px, transparent 1px 3px);
+  opacity: 0.6;
+}
+
+/* 凸透镜：左上高光 + 四周暗角，中心那行看起来是鼓出来的 */
+.tv__glass {
+  background:
+    radial-gradient(ellipse 58% 42% at 24% 10%, rgba(255, 255, 255, 0.26), transparent 70%),
+    radial-gradient(ellipse 96% 88% at 50% 50%, transparent 52%, rgba(0, 0, 0, 0.55) 100%),
+    radial-gradient(ellipse 130% 60% at 50% 118%, rgba(var(--accent-rgb), 0.14), transparent 70%);
+}
+
+.tv__panel {
+  flex: 0 0 54px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-content: center;
+  gap: 8px 6px;
+  padding: 4px 2px;
+}
+
+.tv__knob {
+  position: relative;
+  width: 20px;
+  height: 20px;
+  justify-self: center;
+  border: 1px solid rgba(60, 45, 30, 0.3);
+  border-radius: 50%;
+  background: radial-gradient(circle at 36% 32%, #fff8e6 0 8%, #d9cdb2 30%, #8c7e63 70%, #5f543f 100%);
+  box-shadow: 0 2px 3px rgba(50, 38, 24, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+.tv__knob::after {
   content: "";
   position: absolute;
-  left: 0;
-  right: 0;
-  height: 1px;
-  z-index: 1;
-  background: var(--border);
-  opacity: 0.7;
+  left: 50%;
+  top: 3px;
+  width: 2px;
+  height: 7px;
+  border-radius: 1px;
+  background: #5c503c;
+  transform: translateX(-50%);
 }
 
-.reel__window::before { top: 30%; }
-.reel__window::after { bottom: 30%; }
+.tv__speaker {
+  grid-column: 1 / -1;
+  height: 26px;
+  border-radius: 4px;
+  opacity: 0.7;
+  background: repeating-linear-gradient(to bottom, rgba(70, 54, 34, 0.45) 0 2px, transparent 2px 5px);
+}
 
-.reel.is-done .reel__window {
-  cursor: pointer;
+.tv__led {
+  grid-column: 1 / -1;
+  justify-self: center;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent);
+}
+
+.tv__feet {
+  position: absolute;
+  left: 18px;
+  right: 24px;
+  bottom: -9px;
+  display: flex;
+  justify-content: space-between;
+}
+
+.tv__feet i {
+  width: 26px;
+  height: 10px;
+  border-radius: 0 0 5px 5px;
+  background: linear-gradient(var(--tv-c), var(--tv-side));
 }
 
 .reel__track {
@@ -1371,7 +1545,7 @@ kbd {
   justify-content: center;
   gap: 10px;
   height: var(--reel-h);
-  opacity: 0.3;
+  opacity: 0.24;
 }
 
 .reel__slot.is-center {
@@ -1383,20 +1557,21 @@ kbd {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: clamp(14px, 1.8vw, 18px);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
+  font: 18px "Ark Pixel", var(--font-mono);
+  color: var(--tv-phosphor);
+  text-shadow: 0 0 10px rgba(120, 255, 180, 0.22);
 }
 
 .reel__slot span {
   flex: none;
-  font-size: 11px;
-  color: var(--muted);
   white-space: nowrap;
+  font: 12px "Ark Pixel", var(--font-mono);
+  color: rgba(185, 255, 207, 0.66);
 }
 
 .reel__slot.is-center b {
-  color: var(--accent-deep);
+  color: #fff;
+  text-shadow: 0 0 14px rgba(160, 255, 205, 0.75);
 }
 
 /* 落定那一下：中心行轻微过冲，像滚轮卡进齿槽 */
@@ -1408,6 +1583,41 @@ kbd {
   0% { transform: scale(0.94); }
   55% { transform: scale(1.04); }
   100% { transform: scale(1); }
+}
+
+/* 四套皮肤只换材质与荧光粉色，机的结构不动。
+   :where() 把前缀特异性压成 0，别压过 .reel__slot 自己的规则 */
+:where(html[data-theme="night"]) .tv {
+  --tv-a: #4b4358;
+  --tv-b: #322c3f;
+  --tv-c: #221d2d;
+  --tv-side: #191522;
+  --tv-line: rgba(255, 255, 255, 0.12);
+  --tv-screen-a: #122b2a;
+  --tv-screen-b: #050f12;
+  --tv-phosphor: #9ce7dd;
+}
+
+:where(html[data-theme="rhine"]) .tv {
+  --tv-a: #d6e2e8;
+  --tv-b: #a9bfca;
+  --tv-c: #6f8997;
+  --tv-side: #536c79;
+  --tv-line: rgba(11, 52, 68, 0.3);
+  --tv-screen-a: #0c2833;
+  --tv-screen-b: #04121a;
+  --tv-phosphor: #8fe4ff;
+}
+
+:where(html[data-theme="p5"]) .tv {
+  --tv-a: #3a2029;
+  --tv-b: #21141d;
+  --tv-c: #120b12;
+  --tv-side: #0c070c;
+  --tv-line: rgba(255, 204, 60, 0.28);
+  --tv-screen-a: #2b260a;
+  --tv-screen-b: #100e04;
+  --tv-phosphor: #ffe566;
 }
 
 .reel__actions {
@@ -2636,8 +2846,7 @@ html[data-theme="rhine"] {
 :where(html[data-theme="rhine"]) .dropdown__panel,
 :where(html[data-theme="rhine"]) .theme-menu__panel,
 :where(html[data-theme="rhine"]) .palette__dialog,
-:where(html[data-theme="rhine"]) .reel,
-:where(html[data-theme="rhine"]) .reel__window {
+:where(html[data-theme="rhine"]) .reel {
   border-radius: 4px;
 }
 
@@ -2843,7 +3052,6 @@ html[data-theme="p5"] .stage__poses {
 :where(html[data-theme="p5"]) .pcard,
 :where(html[data-theme="p5"]) .pstat,
 :where(html[data-theme="p5"]) .pill,
-:where(html[data-theme="p5"]) .reel,
 :where(html[data-theme="p5"]) .reel__btn,
 :where(html[data-theme="p5"]) .reel__copy,
 :where(html[data-theme="p5"]) .reel__icon,
@@ -3092,9 +3300,13 @@ html[data-theme="p5"] .stage__poses {
   }
   .reel__lead { flex: 1 1 auto; }
   .reel__actions { margin-left: auto; }
-  .reel__window {
+  .tv {
     order: 3;
     flex: 1 0 100%;
+    width: 100%;
+    max-width: 348px;
+    height: 128px;
+    margin: 12px auto 6px;
   }
   .reel__icon {
     width: 30px;
