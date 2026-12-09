@@ -166,6 +166,28 @@
           </div>
         </div>
 
+        <!-- 命运滚轮：不知道点什么时让滚轮替你决定。只占一条窄栏，
+             抽的是当前筛选结果，停下就能直接复制。 -->
+        <section class="reel reveal" id="reel" style="--i:1" aria-label="随机抽一首歌">
+          <div class="reel__lead">
+            <span class="reel__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><rect x="3.4" y="3.4" width="17.2" height="17.2" rx="3.4"/><circle cx="8.4" cy="8.4" r="1.2"/><circle cx="15.6" cy="8.4" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="8.4" cy="15.6" r="1.2"/><circle cx="15.6" cy="15.6" r="1.2"/></svg>
+            </span>
+            <span class="reel__label"><b>今天点哪首</b><i>交给命运滚轮</i></span>
+          </div>
+          <div class="reel__window" id="reelWindow" title="停下后点这里也能复制">
+            <div class="reel__track" id="reelTrack" aria-hidden="true"></div>
+          </div>
+          <div class="reel__actions">
+            <button class="reel__btn" id="reelBtn" type="button">摇一首</button>
+            <button class="reel__copy" id="reelCopy" type="button" aria-label="复制抽中的歌名" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 5H6a2 2 0 0 0-2 2v9"/></svg>
+              复制
+            </button>
+          </div>
+          <p class="sr-only" id="reelLive" aria-live="polite"></p>
+        </section>
+
         <div class="list" id="list" aria-live="polite"></div>
 
         <div class="empty" id="empty" hidden>

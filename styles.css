@@ -1272,6 +1272,215 @@ kbd {
   text-align: center;
 }
 
+/* ---------- 命运滚轮 ----------
+   一条窄栏，三栏布局：题头 / 滚轮窗 / 按钮。窗口里固定 7 个槽位，
+   每帧只改 track 的小数位移和整格时的文本，DOM 不随滚动增长——
+   就算歌单涨到 500 首，这一块也只做常数次更新。 */
+.reel {
+  --reel-h: 52px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 26px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 6px 18px rgba(var(--shadow-rgb), 0.04);
+}
+
+.reel__lead {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+}
+
+.reel__icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+}
+
+.reel__icon svg {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+}
+
+.reel__label {
+  display: grid;
+  gap: 2px;
+}
+
+.reel__label b {
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.reel__label i {
+  font-size: 11px;
+  font-style: normal;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+/* 只露出中间一行多一点，上下两格靠 .is-center 的透明度退远。
+   两条发丝线是"窗口框"，不占额外请求，也不用 mask——后者在部分
+   内嵌浏览器里会把整块渲染成黑矩形。 */
+.reel__window {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: calc(var(--reel-h) * 1.8);
+  overflow: hidden;
+  cursor: default;
+}
+
+.reel__window::before,
+.reel__window::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  z-index: 1;
+  background: var(--border);
+  opacity: 0.7;
+}
+
+.reel__window::before { top: 30%; }
+.reel__window::after { bottom: 30%; }
+
+.reel.is-done .reel__window {
+  cursor: pointer;
+}
+
+.reel__track {
+  will-change: transform, filter;
+}
+
+.reel__slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: var(--reel-h);
+  opacity: 0.3;
+}
+
+.reel__slot.is-center {
+  opacity: 1;
+}
+
+.reel__slot b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: clamp(14px, 1.8vw, 18px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.reel__slot span {
+  flex: none;
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.reel__slot.is-center b {
+  color: var(--accent-deep);
+}
+
+/* 落定那一下：中心行轻微过冲，像滚轮卡进齿槽 */
+.reel.is-settled .reel__slot.is-center {
+  animation: reelLock 380ms var(--ease-pop) both;
+}
+
+@keyframes reelLock {
+  0% { transform: scale(0.94); }
+  55% { transform: scale(1.04); }
+  100% { transform: scale(1); }
+}
+
+.reel__actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+
+.reel__btn {
+  height: 38px;
+  padding: 0 18px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  background: var(--accent);
+  color: #fff;
+  font: 600 13px var(--font);
+  cursor: pointer;
+  box-shadow: 0 8px 18px rgba(var(--accent-rgb), 0.22);
+  transition: transform var(--dur-2) var(--ease), box-shadow var(--dur-2) var(--ease), opacity var(--dur-2) var(--ease);
+}
+
+.reel__btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 24px rgba(var(--accent-rgb), 0.3);
+}
+
+.reel__btn:disabled {
+  cursor: progress;
+  opacity: 0.7;
+  transform: none;
+}
+
+.reel__copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--surface-2);
+  color: var(--accent-deep);
+  font: 600 12px var(--font);
+  cursor: pointer;
+  transition: border-color var(--dur-2) var(--ease);
+}
+
+.reel__copy svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.reel__copy:hover { border-color: var(--accent); }
+
+/* 给屏幕阅读器播报结果，视觉上不占位 */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .list {
   display: grid;
   gap: 10px;
@@ -2408,7 +2617,10 @@ html[data-theme="rhine"] {
 :where(html[data-theme="rhine"]) .icon-btn,
 :where(html[data-theme="rhine"]) .row__copy,
 :where(html[data-theme="rhine"]) .pcta__btn,
-:where(html[data-theme="rhine"]) .theme-option {
+:where(html[data-theme="rhine"]) .theme-option,
+:where(html[data-theme="rhine"]) .reel__btn,
+:where(html[data-theme="rhine"]) .reel__copy,
+:where(html[data-theme="rhine"]) .reel__icon {
   border-radius: 4px;
 }
 
@@ -2423,7 +2635,9 @@ html[data-theme="rhine"] {
 :where(html[data-theme="rhine"]) .dropdown__trigger,
 :where(html[data-theme="rhine"]) .dropdown__panel,
 :where(html[data-theme="rhine"]) .theme-menu__panel,
-:where(html[data-theme="rhine"]) .palette__dialog {
+:where(html[data-theme="rhine"]) .palette__dialog,
+:where(html[data-theme="rhine"]) .reel,
+:where(html[data-theme="rhine"]) .reel__window {
   border-radius: 4px;
 }
 
@@ -2629,6 +2843,10 @@ html[data-theme="p5"] .stage__poses {
 :where(html[data-theme="p5"]) .pcard,
 :where(html[data-theme="p5"]) .pstat,
 :where(html[data-theme="p5"]) .pill,
+:where(html[data-theme="p5"]) .reel,
+:where(html[data-theme="p5"]) .reel__btn,
+:where(html[data-theme="p5"]) .reel__copy,
+:where(html[data-theme="p5"]) .reel__icon,
 :where(html[data-theme="p5"]) .badge,
 :where(html[data-theme="p5"]) .search input,
 :where(html[data-theme="p5"]) .dropdown__trigger,
@@ -2865,6 +3083,28 @@ html[data-theme="p5"] .stage__poses {
     gap: 10px;
     margin-bottom: 16px;
   }
+  /* 滚轮条折成两行：题头与按钮一行，滚轮窗独占下一行 */
+  .reel {
+    flex-wrap: wrap;
+    gap: 10px 12px;
+    margin-bottom: 18px;
+    padding: 10px 12px;
+  }
+  .reel__lead { flex: 1 1 auto; }
+  .reel__actions { margin-left: auto; }
+  .reel__window {
+    order: 3;
+    flex: 1 0 100%;
+  }
+  .reel__icon {
+    width: 30px;
+    height: 30px;
+  }
+  .reel__btn,
+  .reel__copy {
+    height: 36px;
+  }
+
   /* 父级已转纵向，这里的 flex-basis 会变成高度，必须清掉 */
   .search {
     flex: none;
@@ -3067,6 +3307,7 @@ html[data-theme="p5"] .stage__poses {
   .row__copy,
   .row__copy svg,
   .row__copy .row__done-icon,
+  .reel__slot.is-center,
   .stage__set,
   .stage__copy > *,
   .pcta__btn,

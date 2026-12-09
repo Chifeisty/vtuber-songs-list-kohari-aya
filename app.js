@@ -866,6 +866,189 @@
     return true;
   }
 
+  /* ---------- 命运滚轮 ----------
+     老虎机式随机选歌：窗口里常驻 7 个槽位，rAF 只改 track 的小数位移；
+     整格时才换文案，所以一帧的 DOM 操作数是常数，跟歌单长度无关。
+     缓动用三次 in-out——两头慢、中间快，收尾十几格会逐格"咔哒"停住。 */
+  var REEL_SLOTS = 7;               /* 必须是奇数，中间那格才是结果 */
+  var REEL_CENTER = (REEL_SLOTS - 1) / 2;
+  var REEL_DURATION = 2600;
+  var reelEl = document.getElementById("reel");
+  var reelTrack = document.getElementById("reelTrack");
+  var reelWindow = document.getElementById("reelWindow");
+  var reelBtn = document.getElementById("reelBtn");
+  var reelCopy = document.getElementById("reelCopy");
+  var reelLive = document.getElementById("reelLive");
+  var reelSlots = [];
+  var reelState = {
+    pool: [],        /* 当前筛选结果，元素是 INDEX 里的 item */
+    pos: 0,          /* 浮点位置：中心槽对应的 pool 下标 */
+    whole: -1,
+    target: 0,
+    song: null,
+    spinning: false,
+    raf: 0
+  };
+
+  function reelMod(n, len) { return ((n % len) + len) % len; }
+
+  function buildReelSlots() {
+    if (!reelTrack) return;
+    var frag = document.createDocumentFragment();
+    for (var i = 0; i < REEL_SLOTS; i++) {
+      var slot = document.createElement("div");
+      slot.className = "reel__slot" + (i === REEL_CENTER ? " is-center" : "");
+      var title = document.createElement("b");
+      var artist = document.createElement("span");
+      slot.appendChild(title);
+      slot.appendChild(artist);
+      frag.appendChild(slot);
+      reelSlots.push({ el: slot, title: title, artist: artist });
+    }
+    reelTrack.appendChild(frag);
+  }
+
+  function reelPaintText(whole) {
+    var pool = reelState.pool;
+    for (var j = 0; j < REEL_SLOTS; j++) {
+      var song = pool.length ? pool[reelMod(whole + j - REEL_CENTER, pool.length)].song : null;
+      var slot = reelSlots[j];
+      var title = song ? song.title : "—";
+      var artist = song ? (song.artist || "") : "";
+      if (slot.title.textContent !== title) slot.title.textContent = title;
+      if (slot.artist.textContent !== artist) slot.artist.textContent = artist;
+      slot.artist.hidden = !artist;
+    }
+  }
+
+  /* 基准偏移让第 0 格的中心槽正好落在窗口中央；frac 决定这一帧往上挪多少 */
+  function reelOffset(frac) {
+    var itemH = reelSlots.length ? reelSlots[0].el.offsetHeight : 52;
+    var winH = reelWindow ? reelWindow.clientHeight : itemH * 1.8;
+    return -(REEL_CENTER + 0.5) * itemH + winH / 2 - frac * itemH;
+  }
+
+  function reelDraw() {
+    var whole = Math.floor(reelState.pos);
+    if (whole !== reelState.whole) {
+      reelState.whole = whole;
+      reelPaintText(whole);
+    }
+    if (reelTrack) {
+      var frac = reelState.pos - whole;
+      reelTrack.style.transform = "translate3d(0," + reelOffset(frac).toFixed(2) + "px,0)";
+    }
+  }
+
+  function easeInOutCubic(t) {
+    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  }
+
+  function resetReel() {
+    if (reelState.raf) cancelAnimationFrame(reelState.raf);
+    reelState.raf = 0;
+    reelState.spinning = false;
+    reelState.target = 0;
+    reelState.song = null;
+    reelState.pos = 0;
+    reelState.whole = -1;
+    if (reelEl) reelEl.classList.remove("is-done", "is-settled");
+    if (reelBtn) { reelBtn.disabled = false; reelBtn.textContent = "摇一首"; }
+    if (reelCopy) reelCopy.hidden = true;
+    if (reelTrack) reelTrack.style.filter = "";
+    reelDraw();
+  }
+
+  function settleReel() {
+    var pool = reelState.pool;
+    reelState.spinning = false;
+    reelState.raf = 0;
+    var song = pool.length ? pool[reelMod(reelState.target, pool.length)].song : null;
+    reelState.song = song;
+    if (reelTrack) reelTrack.style.filter = "";
+    if (reelEl) {
+      reelEl.classList.add("is-done");
+      /* 先撤再加，连抽两次也能重播落定那一下 */
+      reelEl.classList.remove("is-settled");
+      void reelEl.offsetWidth;
+      reelEl.classList.add("is-settled");
+    }
+    if (reelBtn) { reelBtn.disabled = false; reelBtn.textContent = "再摇一次"; }
+    if (reelCopy) reelCopy.hidden = !song;
+    if (song && reelLive) reelLive.textContent = "抽中：" + song.title + "，" + song.artist;
+  }
+
+  function spinReel() {
+    if (!reelState.pool.length) {
+      flash("没有可抽的歌，放宽筛选再摇");
+      return;
+    }
+    if (reelState.spinning) return;
+
+    var len = reelState.pool.length;
+    /* 从当前位置续着往前滚，不会先跳回第一首。大歌单少绕一圈，
+       免得 2.6 秒里每帧跨过十几格，看着只是一团糊。 */
+    var from = reelState.pos;
+    var laps = len > 60 ? 1 : 2;
+    var extra = Math.floor(Math.random() * len);
+    reelState.target = Math.ceil(from) + laps * len + extra;
+    reelState.spinning = true;
+    reelState.whole = -1;
+    if (reelEl) reelEl.classList.remove("is-done", "is-settled");
+    if (reelCopy) reelCopy.hidden = true;
+    if (reelBtn) { reelBtn.disabled = true; reelBtn.textContent = "摇动中…"; }
+    if (reelLive) reelLive.textContent = "";
+
+    var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduce || idle) {
+      reelState.pos = reelState.target;
+      reelDraw();
+      settleReel();
+      return;
+    }
+
+    var started = 0;
+    var lastPos = from;
+    function tick(now) {
+      if (!started) started = now;
+      var t = Math.min((now - started) / REEL_DURATION, 1);
+      reelState.pos = from + (reelState.target - from) * easeInOutCubic(t);
+      reelDraw();
+      /* 速度越快越糊；收尾几格自动清焦，正好是"咔哒"停住的观感 */
+      var speed = Math.abs(reelState.pos - lastPos);
+      lastPos = reelState.pos;
+      if (reelTrack) {
+        var blur = Math.min(2.6, Math.max(0, speed - 0.45) * 1.35);
+        reelTrack.style.filter = blur > 0.08 ? "blur(" + blur.toFixed(2) + "px)" : "";
+      }
+      if (t < 1) {
+        reelState.raf = requestAnimationFrame(tick);
+      } else {
+        reelState.pos = reelState.target;
+        reelDraw();
+        settleReel();
+      }
+    }
+    reelState.raf = requestAnimationFrame(tick);
+  }
+
+  buildReelSlots();
+
+  if (reelBtn) reelBtn.addEventListener("click", spinReel);
+  if (reelCopy) reelCopy.addEventListener("click", function () {
+    if (reelState.song) copySong(reelState.song);
+  });
+  if (reelWindow) reelWindow.addEventListener("click", function () {
+    if (reelEl && reelEl.classList.contains("is-done") && reelState.song) copySong(reelState.song);
+  });
+  /* hidden 视图里量不到高度，切回歌单或改窗口尺寸后要把偏移重算一次 */
+  document.addEventListener("vsl:pagechange", function () {
+    if (!reelState.spinning) reelDraw();
+  });
+  window.addEventListener("resize", function () {
+    if (!reelState.spinning) reelDraw();
+  }, { passive: true });
+
   var readyToSettle = false;
 
   function render() {
@@ -899,6 +1082,28 @@
       ? visible.length + " / " + data.songs.length
       : String(data.songs.length);
     countLabel.textContent = isFiltered ? "首匹配" : "首收录";
+
+    /* 滚轮抽的是当前这一批可见曲目。筛选一变，旧结果立刻作废，
+       不然会复制出一首列表里已经看不见的歌。 */
+    var samePool = visible.length === reelState.pool.length && visible.every(function (item, i) {
+      return item === reelState.pool[i];
+    });
+    if (!samePool) {
+      reelState.pool = visible.slice();
+      if (reelState.spinning) {
+        /* 抽到一半改筛选：接着往前滚，落点重新对齐到新池子 */
+        reelState.target = Math.ceil(reelState.pos) + reelMod(reelState.target, Math.max(1, reelState.pool.length));
+        reelState.whole = -1;
+        reelDraw();
+      } else if (reelState.song || reelState.pos) {
+        resetReel();
+      } else {
+        /* 首屏的 vsl:pagechange 可能已经拿空池画过一次，whole 还锁在 0；
+           池子换了必须强制重绘，否则槽位一直留着"—" */
+        reelState.whole = -1;
+        reelDraw();
+      }
+    }
 
     /* 首屏那轮交错淡入播完就关掉动画：节点被挪动会重播 @keyframes，
        中文连打时整列表一闪一闪的，像在抽搐 */
