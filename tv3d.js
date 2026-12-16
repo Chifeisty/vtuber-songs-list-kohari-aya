@@ -973,12 +973,18 @@ function init() {
   function loop() {
     requestAnimationFrame(loop);
     if (document.hidden) return;
+    /* 电视现在藏在 Ctrl+K 浮层里：收起时不渲染，省掉看不见的 WebGL 帧 */
+    if (canvas.getClientRects().length === 0) return;
     const now = performance.now();
-    /* transform / 速度 / 落定状态任一变化都要重画；停下时速度归零，最后一帧自动清焦 */
+    /* transform / 速度 / 落定状态 / 浮层里的实际尺寸任一变化都要重画；
+       停下时速度归零，最后一帧自动清焦 */
     const settledFlag = reelEl && reelEl.classList.contains('is-done') ? '1' : '0';
-    const key = track
-      ? track.style.transform + '|' + (track.dataset.speed || '0') + '|' + settledFlag
+    const layoutKey = reelWindow
+      ? reelWindow.clientWidth + 'x' + reelWindow.clientHeight + 'x' + (track && track.firstElementChild ? track.firstElementChild.offsetHeight : 0)
       : '';
+    const key = (track
+      ? track.style.transform + '|' + (track.dataset.speed || '0') + '|' + settledFlag
+      : '') + '|' + layoutKey;
     if (key !== lastKey) {
       lastKey = key;
       marquee.key = '';

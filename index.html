@@ -7,7 +7,7 @@
   <title>小针彩 · 点歌单</title>
   <link rel="icon" type="image/png" sizes="40x40" href="assets/favicon.png">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=20261217b">
+  <link rel="stylesheet" href="styles.css?v=20261217c">
   <script type="importmap">
   {
     "imports": {
@@ -99,7 +99,7 @@
       <!-- 歌单页先讲清楚自己干什么。立绘舞台已经独立成「炸虾是GOAT」那一页，
            点歌的时候不再被三屏滚动挡在前面。 -->
       <header class="songhero">
-        <div class="songhero__inner">
+        <div class="songhero__lead">
           <div class="hero__eyebrow reveal" style="--i:0">
             <span class="pulse" aria-hidden="true"></span>
             FAN-MADE PLAYLIST
@@ -108,6 +108,8 @@
             <span class="hero__line">想点的歌，</span>
             <span class="hero__line hero__line--accent">一秒就找到。</span>
           </h1>
+        </div>
+        <div class="songhero__aside">
           <div class="hero__lede-row reveal" style="--i:2">
             <p class="hero__lede">
               歌回直播时一时不知道要点什么？<br>
@@ -121,23 +123,10 @@
             <span class="pill pill--sample" id="samplePill" hidden>示例数据</span>
           </div>
           <p class="hero__hint reveal" style="--i:4">
-            <span class="hint--pointer">按 <kbd>Ctrl</kbd> + <kbd>K</kbd> 聚合搜索 · 点击曲目复制歌名</span>
-            <span class="hint--touch">点击曲目复制歌名</span>
+            <span class="hint--pointer">按 <kbd>Ctrl</kbd> + <kbd>K</kbd> 搜索 / 抽歌 · 点击封套复制歌名</span>
+            <span class="hint--touch">点击封套复制歌名 · <button class="hint__open" id="openPaletteBtn" type="button">搜索 / 抽歌</button></span>
           </p>
         </div>
-
-        <!-- 命运滚轮：three.js 真 3D 机身，可拖拽旋转；
-             点上方旋钮抽歌，点屏幕复制歌名，文字投在 CanvasTexture 上。 -->
-        <section class="reel reveal" id="reel" style="--i:1" aria-label="随机抽一首歌">
-          <div class="tv" id="tv">
-            <canvas class="tv__canvas" id="tvCanvas" aria-label="可拖拽旋转的复古电视"></canvas>
-            <button class="sr-only" id="reelBtn" type="button" aria-label="摇一首，随机选歌">摇</button>
-            <div class="tv__screen" id="reelWindow" aria-hidden="true">
-              <div class="reel__track" id="reelTrack"></div>
-            </div>
-          </div>
-          <p class="sr-only" id="reelLive" aria-live="polite"></p>
-        </section>
       </header>
 
       <section class="board" id="songs" data-petal-rail>
@@ -189,7 +178,7 @@
 
       </section>
 
-      <!-- 唱片封套墙：整幅铺开的 Folia 式海报墙，真实专辑封面 + 8px 缝隙 -->
+      <!-- 唱片封套墙：Folia Bravais 式大小格拼贴，真实专辑封面 + 8px 缝隙 -->
       <section class="wall" data-rail aria-label="唱片封套墙">
         <div class="list" id="list" aria-live="polite"></div>
 
@@ -351,16 +340,33 @@
 
   <div class="palette" id="palette" hidden>
     <div class="palette__backdrop" data-close></div>
-    <div class="palette__dialog" role="dialog" aria-modal="true" aria-label="聚合搜索">
-      <div class="palette__input-wrap">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
-        <input id="paletteInput" type="search" placeholder="搜索歌名、歌手、语言、版本…" autocomplete="off" aria-label="聚合搜索">
-        <kbd>ESC</kbd>
+    <div class="palette__dialog" role="dialog" aria-modal="true" aria-label="聚合搜索与抽歌台">
+      <!-- 抽歌台：three.js 真 3D 电视，可拖拽旋转；点旋钮抽歌，点屏幕复制结果。
+           放在 Ctrl+K 浮层里，和搜索并排，主页面只剩一整面海报墙。 -->
+      <div class="palette__stage">
+        <section class="reel" id="reel" aria-label="随机抽一首歌">
+          <div class="tv" id="tv">
+            <canvas class="tv__canvas" id="tvCanvas" aria-label="可拖拽旋转的复古电视"></canvas>
+            <button class="sr-only" id="reelBtn" type="button" aria-label="摇一首，随机选歌">摇</button>
+            <div class="tv__screen" id="reelWindow" aria-hidden="true">
+              <div class="reel__track" id="reelTrack"></div>
+            </div>
+          </div>
+          <p class="sr-only" id="reelLive" aria-live="polite"></p>
+        </section>
+        <p class="palette__stage-hint"><b>抽歌台</b>拖动旋转 · 点旋钮摇一首 · 点屏幕复制</p>
       </div>
-      <div class="palette__results" id="paletteResults"></div>
-      <div class="palette__footer">
-        <span><kbd>↑</kbd><kbd>↓</kbd> 选择</span>
-        <span><kbd>Enter</kbd> 复制歌名</span>
+      <div class="palette__search">
+        <div class="palette__input-wrap">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
+          <input id="paletteInput" type="search" placeholder="搜索歌名、歌手、语言、版本…" autocomplete="off" aria-label="聚合搜索">
+          <kbd>ESC</kbd>
+        </div>
+        <div class="palette__results" id="paletteResults"></div>
+        <div class="palette__footer">
+          <span><kbd>↑</kbd><kbd>↓</kbd> 选择</span>
+          <span><kbd>Enter</kbd> 复制歌名</span>
+        </div>
       </div>
     </div>
   </div>
@@ -380,9 +386,9 @@
     <img src="assets/memes/gan-ma.png" alt="">
   </button>
 
-  <script src="data/pinyin.js?v=20261217b"></script>
-  <script src="data/streamer.js?v=20261217b"></script>
-  <script src="app.js?v=20261217b"></script>
-  <script type="module" src="tv3d.js?v=20261217b"></script>
+  <script src="data/pinyin.js?v=20261217c"></script>
+  <script src="data/streamer.js?v=20261217c"></script>
+  <script src="app.js?v=20261217c"></script>
+  <script type="module" src="tv3d.js?v=20261217c"></script>
 </body>
 </html>

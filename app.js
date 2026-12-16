@@ -808,20 +808,124 @@
   }
 
   /* ---------- 唱片封套墙 ----------
-     视觉照 Folia 的 Bravais 海报墙：真实专辑封面铺满方形海报，底部压一层主题渐隐，
-     上面放粗体歌名和小字歌手；左上角是平角编号牌（编号 · 语言），右上角悬停时
-     露出复制键；正在抽中的那张套主题色内描边。悬停时磁贴向外撑满 8px 缝隙并
-     提亮，像从墙上浮起来。封面来自 data/streamer.js 的 cover 字段（本地 assets/covers）。 */
+     视觉与布局照 Folia 的 Bravais 海报墙：12 列（手机 6 列）单位格 + 8px 缝隙，
+     每 12（手机 6）张按一套模板拼成大小不一的满版封面：6×4、4×4、3×4、3×2、2×2……
+     模板必须拼满整块、不留空洞；不同块轮换变体与镜像，整面墙就不会退化成等大网格。
+     墙面、渐隐、编号牌、当前曲目描边与悬停外扩都按 Folia 海报墙的做法；
+     封面来自 data/streamer.js 的 cover 字段（本地 assets/covers）。 */
+  var WALL_GAP = 8;
+  var WALL_MOBILE_QUERY = "(max-width: 760px)";
+
+  /* 桌面 12 列模板：块高 8 行、12 张，四套变体来自 Folia 的 12×8 块模板 */
+  var WALL_DESKTOP_FULL = [
+    { h: 8, slots: [[0,0,3,2],[3,0,6,4],[9,0,3,2],[0,2,3,2],[9,2,3,4],[0,4,4,4],[4,4,2,2],[6,4,3,2],[4,6,2,2],[6,6,2,2],[8,6,2,2],[10,6,2,2]] },
+    { h: 8, slots: [[0,0,2,3],[2,0,2,3],[4,0,2,3],[6,0,6,4],[0,3,6,2],[6,4,2,4],[8,4,2,4],[10,4,2,2],[0,5,2,3],[2,5,2,3],[4,5,2,3],[10,6,2,2]] },
+    { h: 8, slots: [[0,0,6,4],[6,0,6,3],[6,3,4,3],[10,3,2,2],[0,4,4,2],[4,4,2,2],[10,5,2,3],[0,6,2,2],[2,6,2,2],[4,6,2,2],[6,6,2,2],[8,6,2,2]] },
+    { h: 8, slots: [[0,0,2,2],[2,0,2,2],[4,0,4,3],[8,0,2,4],[10,0,2,4],[0,2,2,3],[2,2,2,2],[4,3,4,3],[2,4,2,2],[8,4,4,4],[0,5,2,3],[2,6,6,2]] }
+  ];
+  /* 搜索 / 筛选后不足 12 张的余数模板：1 到 11 张都拼成一块满格的紧凑小拼贴 */
+  var WALL_DESKTOP_REM = [null,
+    { h: 4, slots: [[3,0,6,4]] },
+    { h: 4, slots: [[0,0,6,4],[6,0,6,4]] },
+    { h: 4, slots: [[0,0,3,4],[3,0,6,4],[9,0,3,4]] },
+    { h: 4, slots: [[0,0,6,4],[6,0,3,4],[9,0,3,2],[9,2,3,2]] },
+    { h: 4, slots: [[0,0,3,2],[0,2,3,2],[3,0,6,4],[9,0,3,2],[9,2,3,2]] },
+    { h: 6, slots: [[0,0,6,4],[6,0,3,3],[9,0,3,3],[0,4,4,2],[4,4,2,2],[6,3,6,3]] },
+    { h: 6, slots: [[0,0,6,2],[0,2,6,2],[6,0,3,3],[9,0,3,3],[0,4,4,2],[4,4,2,2],[6,3,6,3]] },
+    { h: 6, slots: [[0,0,3,4],[3,0,3,4],[6,0,3,3],[9,0,3,3],[0,4,2,2],[2,4,2,2],[4,4,2,2],[6,3,6,3]] },
+    { h: 6, slots: [[0,0,3,4],[3,0,3,4],[6,0,3,3],[9,0,3,3],[0,4,2,2],[2,4,2,2],[4,4,2,2],[6,3,3,3],[9,3,3,3]] },
+    { h: 8, slots: [[0,0,3,2],[0,2,3,2],[3,0,6,4],[9,0,3,2],[9,2,3,2],[0,4,6,4],[6,4,3,2],[9,4,3,2],[6,6,3,2],[9,6,3,2]] },
+    { h: 10, slots: [[0,0,3,2],[0,2,3,2],[3,0,6,4],[9,0,3,2],[9,2,3,2],[0,4,6,4],[6,4,3,3],[9,4,3,3],[0,8,4,2],[4,8,2,2],[6,7,6,3]] }
+  ];
+
+  /* 手机 6 列模板：块高 9~11 行、6 张，全宽大图与半宽图交错 */
+  var WALL_MOBILE_FULL = [
+    { h: 10, slots: [[0,0,6,3],[0,3,3,3],[3,3,3,3],[0,6,3,2],[3,6,3,2],[0,8,6,2]] },
+    { h: 9, slots: [[0,0,3,5],[3,0,3,2],[3,2,3,3],[0,5,3,2],[3,5,3,2],[0,7,6,2]] },
+    { h: 9, slots: [[3,0,3,5],[0,0,3,2],[0,2,3,3],[0,5,3,2],[3,5,3,2],[0,7,6,2]] },
+    { h: 11, slots: [[0,0,3,4],[3,0,3,4],[0,4,3,5],[3,4,3,3],[3,7,3,2],[0,9,6,2]] }
+  ];
+  var WALL_MOBILE_REM = [null,
+    { h: 4, slots: [[1,0,4,4]] },
+    { h: 4, slots: [[0,0,3,4],[3,0,3,4]] },
+    { h: 6, slots: [[0,0,6,3],[0,3,3,3],[3,3,3,3]] },
+    { h: 7, slots: [[0,0,3,4],[3,0,3,4],[0,4,3,3],[3,4,3,3]] },
+    { h: 8, slots: [[0,0,6,3],[0,3,3,3],[3,3,3,3],[0,6,3,2],[3,6,3,2]] }
+  ];
+
+  var WALL_DESKTOP = { id: "desktop", cols: 12, blocks: WALL_DESKTOP_FULL, order: [0, 2, 1, 3], remainders: WALL_DESKTOP_REM };
+  var WALL_MOBILE = { id: "mobile", cols: 6, blocks: WALL_MOBILE_FULL, order: [0, 1, 2, 3], remainders: WALL_MOBILE_REM };
+  var wallMode = "";
+
   var tileSongMap = typeof WeakMap === "function" ? new WeakMap() : null;
   var currentTile = null;
 
-  /* 悬停外扩倍数：按磁贴实际宽度算出 (宽 + 缝隙) / 宽，正好吃满 8px 的缝隙 */
-  function updateTilePop() {
+  function wallSpec() {
+    var mobile = false;
+    try {
+      mobile = !!(window.matchMedia && window.matchMedia(WALL_MOBILE_QUERY).matches);
+    } catch (error) {
+      mobile = false;
+    }
+    return mobile ? WALL_MOBILE : WALL_DESKTOP;
+  }
+
+  function placeWallTile(tile, slot, rowOffset) {
+    var x = slot[0], y = slot[1], cols = slot[2], rows = slot[3];
+    tile.style.gridColumn = (x + 1) + " / span " + cols;
+    tile.style.gridRow = (rowOffset + y + 1) + " / span " + rows;
+    tile.dataset.cols = String(cols);
+    tile.dataset.rows = String(rows);
+  }
+
+  /* 按顺序把当前可见磁贴铺进整块 + 余数模板；块与块之间换变体与朝向 */
+  function layoutWallTiles() {
     if (!list) return;
-    var first = list.querySelector(".tile");
-    var width = first ? first.getBoundingClientRect().width : 0;
-    if (width > 0) {
-      list.style.setProperty("--tile-pop", ((width + 8) / width).toFixed(4));
+    var spec = wallSpec();
+    list.style.setProperty("--wall-cols", String(spec.cols));
+    var tiles = list.querySelectorAll(".tile");
+    var blockSize = spec.blocks[0].slots.length;
+    var fullBlocks = Math.floor(tiles.length / blockSize);
+    var remainder = tiles.length % blockSize;
+    var index = 0;
+    var rowOffset = 0;
+    for (var b = 0; b < fullBlocks; b++) {
+      var block = spec.blocks[spec.order[b % spec.order.length]];
+      for (var s = 0; s < block.slots.length; s++) {
+        placeWallTile(tiles[index++], block.slots[s], rowOffset);
+      }
+      rowOffset += block.h;
+    }
+    if (remainder > 0) {
+      var tail = spec.remainders[remainder];
+      for (var t = 0; t < tail.slots.length; t++) {
+        placeWallTile(tiles[index++], tail.slots[t], rowOffset);
+      }
+    }
+    wallMode = spec.id;
+    updateWallMetrics();
+  }
+
+  /* 单位格宽 = (列表宽 - 缝隙总宽) / 列数；每张磁贴再按自己的宽度算撑满缝隙的悬停倍数 */
+  function updateWallMetrics() {
+    if (!list) return;
+    var spec = wallSpec();
+    if (spec.id !== wallMode) {
+      layoutWallTiles();
+      return;
+    }
+    var width = list.clientWidth;
+    var cols = spec.cols;
+    var cell = (width - (cols - 1) * WALL_GAP) / cols;
+    if (!(cell > 0)) return;
+    list.style.setProperty("--wall-cell", cell.toFixed(3) + "px");
+    var tiles = list.querySelectorAll(".tile");
+    for (var i = 0; i < tiles.length; i++) {
+      var span = parseInt(tiles[i].dataset.cols, 10) || 1;
+      var tileWidth = span * cell + (span - 1) * WALL_GAP;
+      if (tileWidth > 0) {
+        tiles[i].style.setProperty("--tile-pop", ((tileWidth + WALL_GAP) / tileWidth).toFixed(4));
+      }
     }
   }
 
@@ -947,12 +1051,12 @@
     item.el = makeTile(item.song, i, i);
   });
 
-  /* 列宽随视口变化，悬停外扩倍数跟着重算；不支持 ResizeObserver 就退回窗口 resize */
+  /* 列宽随视口变化：单位格和每张磁贴的悬停外扩倍数跟着重算；窄屏切换 6 列拼贴模板 */
   if (typeof ResizeObserver === "function") {
-    var tileResizeObserver = new ResizeObserver(updateTilePop);
-    tileResizeObserver.observe(list);
+    var wallResizeObserver = new ResizeObserver(updateWallMetrics);
+    wallResizeObserver.observe(list);
   } else {
-    window.addEventListener("resize", updateTilePop, { passive: true });
+    window.addEventListener("resize", updateWallMetrics, { passive: true });
   }
 
   function hits(item, tokens) {
@@ -1221,6 +1325,7 @@
   });
   /* hidden 视图里量不到高度，切回歌单或改窗口尺寸后要把偏移重算一次 */
   document.addEventListener("vsl:pagechange", function () {
+    updateWallMetrics();
     if (!reelState.spinning) reelDraw();
   });
   window.addEventListener("resize", function () {
@@ -1252,7 +1357,7 @@
         return item.el;
       })
     );
-    updateTilePop();
+    layoutWallTiles();
 
     empty.hidden = visible.length !== 0;
     clear.hidden = search.value.length === 0;
@@ -2001,6 +2106,9 @@
     paletteInput.value = "";
     paletteIndex = 0;
     renderPalette();
+    /* 电视从隐藏浮层里显示出来，先按真实高度把轨道中心对齐；
+       tv3d 的循环发现尺寸变了会按新窗口高度重画屏幕纹理 */
+    reelDraw();
     setTimeout(function () { paletteInput.focus(); }, 0);
   }
 
@@ -2063,6 +2171,8 @@
   });
 
   palette.querySelector("[data-close]").addEventListener("click", closePalette);
+  var openPaletteBtn = document.getElementById("openPaletteBtn");
+  if (openPaletteBtn) openPaletteBtn.addEventListener("click", openPalette);
 
   search.addEventListener("compositionstart", function () {
     composing = true;
