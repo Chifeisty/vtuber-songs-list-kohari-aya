@@ -55,7 +55,7 @@ window.STREAMER = {
     p5: "cardigan"
   },
 
-  updatedAt: "2026-12-04",
+  updatedAt: "2026-12-16",
   sample: false,
 
   /* 顺序按歌回里的呈现顺序排，不另做字母序。
@@ -85,7 +85,18 @@ window.STREAMER = {
     { title: "你要的爱", artist: "戴佩妮", lang: "zh" },
     { title: "热气球", artist: "黄淑惠", lang: "zh" },
     { title: "屑屑", artist: "ChiliChill", lang: "zh" },
-    { title: "Wui229", artist: "陈娴静", lang: "zh" }
+    { title: "Wui229", artist: "陈娴静", lang: "zh" },
+    { title: "黑色幽默", artist: "周杰伦", lang: "zh" },
+    { title: "慢灵魂", artist: "卢广仲", lang: "zh" },
+    { title: "只对你有感觉", artist: "飞轮海", lang: "zh" },
+    { title: "甘南", artist: "Bo Peep", lang: "zh" },
+    { title: "还是分开", artist: "张叶蕾", lang: "zh" },
+    { title: "暖暖", artist: "梁静茹", lang: "zh" },
+    { title: "Honey Honey", artist: "孙燕姿", lang: "zh" },
+    { title: "骑士", artist: "黄龄", lang: "zh" },
+    { title: "time machine", artist: "mj apanay/aren park", lang: "en" },
+    { title: "More~Fly Me to The Moon", artist: "未标注", lang: "en" },
+    { title: "时间煮雨", artist: "郁可唯", lang: "zh" }
   ],
 
   /* ---------- 关于页：本站说明 ---------- */
