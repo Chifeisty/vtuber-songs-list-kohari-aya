@@ -1623,6 +1623,10 @@ html[data-page="songs"] {
   --wall-accent-ink: var(--accent-deep);
   --wall-secondary: #a58ce8;
   --wall-grain: 0.07;
+  /* 非悬停海报上的一层暗色薄纱：整体亮度压低，hover / 当前曲目时揭开并提亮 */
+  --wall-tint-base: #1b1422;
+  --wall-tint-opacity: 0.26;
+  --wall-vignette: rgba(24, 14, 28, 0.18);
 }
 
 html[data-theme="night"][data-page="songs"] {
@@ -1634,6 +1638,9 @@ html[data-theme="night"][data-page="songs"] {
   --wall-accent-ink: var(--accent);
   --wall-secondary: #7d5fe0;
   --wall-grain: 0.13;
+  --wall-tint-base: #0d0912;
+  --wall-tint-opacity: 0.5;
+  --wall-vignette: rgba(0, 0, 0, 0.42);
 }
 
 html[data-theme="rhine"][data-page="songs"] {
@@ -1645,6 +1652,9 @@ html[data-theme="rhine"][data-page="songs"] {
   --wall-accent-ink: var(--accent-deep);
   --wall-secondary: #4c86d8;
   --wall-grain: 0.07;
+  --wall-tint-base: #0c1a22;
+  --wall-tint-opacity: 0.22;
+  --wall-vignette: rgba(8, 30, 42, 0.16);
 }
 
 html[data-theme="p5"][data-page="songs"] {
@@ -1656,6 +1666,9 @@ html[data-theme="p5"][data-page="songs"] {
   --wall-accent-ink: var(--accent-deep);
   --wall-secondary: #ff7a3d;
   --wall-grain: 0.12;
+  --wall-tint-base: #08080a;
+  --wall-tint-opacity: 0.5;
+  --wall-vignette: rgba(0, 0, 0, 0.42);
 }
 
 /* 整页墙面：底色 + 固定在视口上的两团主题色光晕（和 Folia 墙面同一手法） */
@@ -1704,6 +1717,92 @@ html[data-page="songs"] body::before {
   margin: 0 auto;
 }
 
+/* ---------- 桌面无限墙：固定高度的视口窗口，世界层在下面无限平移 ---------- */
+.wall--infinite {
+  height: clamp(540px, 84vh, 860px);
+  margin-bottom: clamp(36px, 5vw, 64px);
+  padding: 0;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: pan-y;
+}
+
+.wall--infinite.is-dragging { cursor: grabbing; }
+
+.wall--infinite .list {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  margin: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+  z-index: 1;
+}
+
+.list--infinite .wall-block {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+}
+
+.wall--infinite .tile {
+  position: absolute;
+  width: auto;
+  height: auto;
+  cursor: pointer;
+}
+
+.wall--infinite.is-dragging .tile { cursor: grabbing; }
+
+/* 拖墙时经过的封面不跟着 hover 跳动 / 露复制键，保持整面墙在拖拽中稳定 */
+.wall--infinite.is-dragging .tile {
+  transform: none !important;
+  filter: none !important;
+}
+
+.wall--infinite.is-dragging .tile:not(.is-current):hover .tile__tint {
+  opacity: var(--wall-tint-opacity);
+}
+
+.wall--infinite.is-dragging .tile:hover .tile__copy { opacity: 0; }
+
+/* 视口四周的浅暗角，和 Folia 墙面的 has-vignette 同一种收边 */
+.wall--infinite::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 74%, var(--wall-vignette) 100%);
+}
+
+.wall__hint {
+  position: absolute;
+  left: clamp(14px, 2vw, 22px);
+  bottom: clamp(14px, 2vw, 20px);
+  z-index: 4;
+  margin: 0;
+  padding: 6px 10px;
+  background: rgb(var(--wall-shade-rgb) / 72%);
+  color: var(--wall-ink);
+  font-size: 11px;
+  line-height: 1;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0.82;
+  backdrop-filter: blur(4px);
+  transition: opacity 240ms ease;
+}
+
+.wall--infinite.is-dragging .wall__hint { opacity: 0.3; }
+
 .tile {
   position: relative;
   display: block;
@@ -1733,7 +1832,7 @@ html[data-page="songs"] body::before {
 .tile:focus-visible {
   z-index: 3;
   transform: scale(var(--tile-pop, 1.04));
-  filter: saturate(1.08) brightness(1.05);
+  filter: saturate(1.08) brightness(1.07);
 }
 
 .tile:focus-visible {
@@ -1744,6 +1843,7 @@ html[data-page="songs"] body::before {
 .tile__art {
   position: absolute;
   inset: 0;
+  z-index: 0;
   display: block;
   width: 100%;
   height: 100%;
@@ -1780,12 +1880,36 @@ html[data-page="songs"] body::before {
   pointer-events: none;
 }
 
+/* 整体压暗薄纱：正常时压在封面和渐隐层上，hover / 聚焦 / 当前曲目揭开变亮 */
+.tile__tint {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: block;
+  pointer-events: none;
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--wall-tint-base) 82%, var(--accent)),
+    color-mix(in srgb, var(--wall-tint-base) 86%, var(--wall-secondary))
+  );
+  opacity: var(--wall-tint-opacity);
+  transition: opacity 260ms ease;
+}
+
+.tile:hover .tile__tint,
+.tile:focus-visible .tile__tint,
+.tile.is-current .tile__tint,
+.tile.is-copied .tile__tint,
+.tile:active .tile__tint {
+  opacity: 0;
+}
+
 /* 左上角编号牌：编号 · 语言，平角半透明底，和 Folia 的「种类 · 数量」牌一致 */
 .tile__badge {
   position: absolute;
   top: clamp(9px, 2.2cqw, 16px);
   left: clamp(9px, 2.2cqw, 16px);
-  z-index: 3;
+  z-index: 4;
   display: inline-flex;
   align-items: center;
   gap: clamp(3px, 0.8cqw, 5px);
@@ -1820,7 +1944,7 @@ html[data-page="songs"] body::before {
   position: absolute;
   top: clamp(9px, 2.2cqw, 16px);
   right: clamp(9px, 2.2cqw, 16px);
-  z-index: 3;
+  z-index: 4;
   display: grid;
   place-items: center;
   width: clamp(24px, 4.5cqw, 32px);
@@ -1861,7 +1985,7 @@ html[data-page="songs"] body::before {
   right: clamp(10px, 2.6cqw, 18px);
   bottom: clamp(10px, 2.4cqw, 17px);
   left: clamp(10px, 2.6cqw, 18px);
-  z-index: 2;
+  z-index: 3;
   display: flex;
   flex-direction: column;
   gap: clamp(2px, 0.7cqw, 5px);
@@ -1921,7 +2045,7 @@ html[data-page="songs"] body::before {
   content: "";
   position: absolute;
   inset: 0;
-  z-index: 4;
+  z-index: 5;
   border: 2px solid var(--wall-accent);
   box-shadow:
     inset 0 0 0 1px rgb(var(--wall-shade-rgb) / 52%),

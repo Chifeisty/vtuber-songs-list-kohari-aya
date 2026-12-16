@@ -811,7 +811,9 @@
      视觉与布局照 Folia 的 Bravais 海报墙：12 列（手机 6 列）单位格 + 8px 缝隙，
      每 12（手机 6）张按一套模板拼成大小不一的满版封面：6×4、4×4、3×4、3×2、2×2……
      模板必须拼满整块、不留空洞；不同块轮换变体与镜像，整面墙就不会退化成等大网格。
-     墙面、渐隐、编号牌、当前曲目描边与悬停外扩都按 Folia 海报墙的做法；
+     桌面未筛选时是一面可以按住拖拽的无限墙：2×2 块里 48 个位置把 36 首循环排满，
+     相机没有边界，块坐标按视口范围用对象池回收；搜索 / 筛选后退回有限拼贴，
+     手机端保持纵向拼贴滚动。
      封面来自 data/streamer.js 的 cover 字段（本地 assets/covers）。 */
   var WALL_GAP = 8;
   var WALL_MOBILE_QUERY = "(max-width: 760px)";
@@ -857,19 +859,185 @@
   var WALL_MOBILE = { id: "mobile", cols: 6, blocks: WALL_MOBILE_FULL, order: [0, 1, 2, 3], remainders: WALL_MOBILE_REM };
   var wallMode = "";
 
-  var tileSongMap = typeof WeakMap === "function" ? new WeakMap() : null;
-  var currentTile = null;
+  /* 无限墙的世界单位（px）：单位格 86 + 缝隙 8 = 步距 94；
+     块跨距 12×94=1128、8×94=752，块内卡片宽高 = 跨数×94 - 8（2×2 卡 180，6×4 卡 556×368）。
+     数值和 Folia 在 1440 屏上的 128 世界格 ×0.76 缩放基本一致，且不需要整体缩放文字。 */
+  var INF_CELL = 86;
+  var INF_PITCH = INF_CELL + WALL_GAP;           /* 94 */
+  var INF_BLOCK_W = INF_PITCH * 12;              /* 1128 */
+  var INF_BLOCK_H = INF_PITCH * 8;               /* 752 */
+  var INF_DRAG_THRESHOLD = 6;
+  var INF_INERTIA = { minSpeed: 60, maxSpeed: 3200, timeConstant: 300, restSpeed: 24 };
 
-  function wallSpec() {
+  var wallEl = document.querySelector(".wall");
+  var wallHint = document.getElementById("wallHint");
+
+  var currentSongIndex = -1;
+  var wallInfiniteActive = false;
+  var lastVisible = [];
+  var wallResizeRaf = 0;
+
+  var infinite = {
+    pool: [],
+    map: Object.create(null),
+    camX: 0,
+    camY: 0,
+    viewW: 0,
+    viewH: 0,
+    raf: 0,
+    drag: null,
+    suppressClick: false
+  };
+
+  function isWallMobile() {
     var mobile = false;
     try {
       mobile = !!(window.matchMedia && window.matchMedia(WALL_MOBILE_QUERY).matches);
     } catch (error) {
       mobile = false;
     }
-    return mobile ? WALL_MOBILE : WALL_DESKTOP;
+    return mobile;
   }
 
+  function wallSpec() {
+    return isWallMobile() ? WALL_MOBILE : WALL_DESKTOP;
+  }
+
+  /* ---------- 磁贴骨架：有限拼贴与无限墙共用，可重复填歌 ---------- */
+  function markTileCopied(tile, song) {
+    tile.classList.add("is-copied");
+    tile.setAttribute("aria-label", "已复制 " + song.title + " — " + song.artist);
+    clearTimeout(tile._copiedTimer);
+    tile._copiedTimer = setTimeout(function () {
+      tile.classList.remove("is-copied");
+      var idx = parseInt(tile.dataset.songIndex, 10);
+      var cur = data.songs[idx];
+      if (cur) tile.setAttribute("aria-label", "复制 " + cur.title + " — " + cur.artist);
+    }, 1500);
+  }
+
+  function buildTileSkeleton(orderIndex, eager) {
+    var tile = document.createElement("button");
+    tile.type = "button";
+    tile.className = "tile reveal";
+    if (orderIndex !== undefined) tile.style.setProperty("--i", String(Math.min(orderIndex, 10)));
+
+    var parts = { tile: tile };
+
+    var art = document.createElement("img");
+    art.className = "tile__art";
+    art.alt = "";
+    art.decoding = "async";
+    art.loading = eager ? "eager" : "lazy";
+    art.draggable = false;
+    art.addEventListener("error", function () {
+      tile.classList.add("is-fallback");
+      art.hidden = true;
+    });
+    parts.art = art;
+
+    var shade = document.createElement("span");
+    shade.className = "tile__shade";
+    shade.setAttribute("aria-hidden", "true");
+
+    var tint = document.createElement("span");
+    tint.className = "tile__tint";
+    tint.setAttribute("aria-hidden", "true");
+
+    var badge = document.createElement("span");
+    badge.className = "tile__badge";
+    badge.setAttribute("aria-hidden", "true");
+    var idx = document.createElement("span");
+    idx.className = "tile__index";
+    badge.appendChild(idx);
+    var lang = document.createElement("span");
+    lang.className = "tile__lang";
+    badge.appendChild(lang);
+    parts.index = idx;
+    parts.lang = lang;
+
+    var body = document.createElement("span");
+    body.className = "tile__body";
+    var title = document.createElement("strong");
+    title.className = "tile__title";
+    var artist = document.createElement("small");
+    artist.className = "tile__artist";
+    body.appendChild(title);
+    body.appendChild(artist);
+    parts.title = title;
+    parts.artist = artist;
+
+    var copy = document.createElement("span");
+    copy.className = "tile__copy";
+    copy.setAttribute("aria-hidden", "true");
+    copy.innerHTML =
+      '<svg class="tile__copy-icon" viewBox="0 0 24 24">' +
+      '<rect x="9" y="9" width="11" height="11" rx="2"/>' +
+      '<path d="M15 5H6a2 2 0 0 0-2 2v9"/>' +
+      "</svg>" +
+      '<svg class="tile__done-icon" viewBox="0 0 24 24">' +
+      '<path d="m5 12.5 4.5 4.5L19 7"/>' +
+      "</svg>";
+
+    tile.appendChild(art);
+    tile.appendChild(shade);
+    tile.appendChild(tint);
+    tile.appendChild(badge);
+    tile.appendChild(body);
+    tile.appendChild(copy);
+
+    tile.addEventListener("click", function () {
+      var songIndex = parseInt(tile.dataset.songIndex, 10);
+      var song = data.songs[songIndex];
+      if (!song) return;
+      copySong(song);
+      markTileCopied(tile, song);
+    });
+
+    return parts;
+  }
+
+  function fillTile(parts, song, songIndex) {
+    var tile = parts.tile;
+    tile.dataset.songIndex = String(songIndex);
+    tile.setAttribute("aria-label", "复制 " + song.title + " — " + song.artist);
+    parts.index.textContent = String(songIndex + 1).padStart(2, "0");
+    var langLabel = song.lang ? (LANG_LABELS[song.lang] || song.lang) : "";
+    parts.lang.textContent = langLabel;
+    parts.lang.hidden = !langLabel;
+    parts.title.textContent = song.title;
+    var subtitle = song.artist || "";
+    if (song.note) subtitle += (subtitle ? " · " : "") + song.note;
+    if (song.version) subtitle = (subtitle ? song.version + " · " : song.version) + subtitle;
+    parts.artist.textContent = subtitle;
+    parts.art.hidden = false;
+    if (song.cover) {
+      tile.classList.remove("is-fallback");
+      if (parts.art.getAttribute("src") !== song.cover) parts.art.src = song.cover;
+    } else {
+      tile.classList.add("is-fallback");
+      parts.art.removeAttribute("src");
+    }
+    tile.classList.remove("is-copied");
+    tile.classList.toggle("is-current", songIndex === currentSongIndex);
+  }
+
+  function makeTile(song, songIndex, orderIndex) {
+    var parts = buildTileSkeleton(orderIndex, orderIndex < 12);
+    parts.tile.style.setProperty("--i", String(Math.min(orderIndex, 10)));
+    fillTile(parts, song, songIndex);
+    return parts.tile;
+  }
+
+  function syncCurrentTiles() {
+    if (!list) return;
+    var tiles = list.querySelectorAll(".tile");
+    for (var i = 0; i < tiles.length; i++) {
+      tiles[i].classList.toggle("is-current", parseInt(tiles[i].dataset.songIndex, 10) === currentSongIndex);
+    }
+  }
+
+  /* ---------- 有限拼贴布局：手机端 / 搜索筛选后的避洞拼贴 ---------- */
   function placeWallTile(tile, slot, rowOffset) {
     var x = slot[0], y = slot[1], cols = slot[2], rows = slot[3];
     tile.style.gridColumn = (x + 1) + " / span " + cols;
@@ -880,7 +1048,7 @@
 
   /* 按顺序把当前可见磁贴铺进整块 + 余数模板；块与块之间换变体与朝向 */
   function layoutWallTiles() {
-    if (!list) return;
+    if (!list || wallInfiniteActive) return;
     var spec = wallSpec();
     list.style.setProperty("--wall-cols", String(spec.cols));
     var tiles = list.querySelectorAll(".tile");
@@ -908,7 +1076,7 @@
 
   /* 单位格宽 = (列表宽 - 缝隙总宽) / 列数；每张磁贴再按自己的宽度算撑满缝隙的悬停倍数 */
   function updateWallMetrics() {
-    if (!list) return;
+    if (!list || wallInfiniteActive) return;
     var spec = wallSpec();
     if (spec.id !== wallMode) {
       layoutWallTiles();
@@ -929,96 +1097,342 @@
     }
   }
 
-  function makeTile(song, songIndex, orderIndex) {
-    var tile = document.createElement("button");
-    tile.type = "button";
-    tile.className = "tile reveal";
-    tile.style.setProperty("--i", String(Math.min(orderIndex, 10)));
-    tile.setAttribute("aria-label", "复制 " + song.title + " — " + song.artist);
-    if (tileSongMap) tileSongMap.set(song, tile);
+  /* ---------- 无限墙：块对象池 + 无边界相机 ---------- */
+  function reflectSlot(slot, flip) {
+    var x = slot[0], y = slot[1], cols = slot[2], rows = slot[3];
+    if (flip & 1) x = 12 - x - cols;
+    if (flip & 2) y = 8 - y - rows;
+    return [x, y, cols, rows];
+  }
 
-    var art = document.createElement("img");
-    art.className = "tile__art";
-    art.alt = "";
-    art.decoding = "async";
-    art.loading = orderIndex < 12 ? "eager" : "lazy";
-    art.draggable = false;
-    if (song.cover) {
-      art.src = song.cover;
+  /* 块坐标哈希：决定每块用哪种镜像，重复的 2×2 周期里也有变化 */
+  function hashBlock(cellX, cellY, localIndex) {
+    var h = (Math.imul(cellX | 0, 0x9e3779b1) ^ Math.imul(cellY | 0, 0x85ebca6b) ^ Math.imul(localIndex + 1, 0x27d4eb2f)) | 0;
+    h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
+    h ^= h >>> 12;
+    return h >>> 0;
+  }
+
+  function createInfiniteBlock() {
+    var el = document.createElement("div");
+    el.className = "wall-block";
+    el.hidden = true;
+    var tiles = [];
+    for (var i = 0; i < 12; i++) {
+      var parts = buildTileSkeleton(i, true);
+      parts.tile.classList.add("wall-tile");
+      parts.tile.style.setProperty("--i", String(i));
+      el.appendChild(parts.tile);
+      tiles.push(parts);
+    }
+    return { el: el, tiles: tiles, bx: null, by: null, key: "" };
+  }
+
+  function assignInfiniteBlock(block, bx, by) {
+    var cellX = Math.floor(bx / 2);
+    var localCol = bx - cellX * 2;
+    var cellY = Math.floor(by / 2);
+    var localRow = by - cellY * 2;
+    var localIndex = localRow * 2 + localCol;
+    /* 2×2 块为一个周期：每块轮一种模板，镜像由块坐标哈希决定 */
+    var template = WALL_DESKTOP_FULL[(localCol + localRow * 2) % 4];
+    var flip = hashBlock(cellX, cellY, localIndex) % 4;
+    var baseSlot = localIndex * 12;
+    var songCount = data.songs.length;
+
+    block.el.hidden = false;
+    block.el.style.transform = "translate3d(" + (bx * INF_BLOCK_W) + "px," + (by * INF_BLOCK_H) + "px,0)";
+    block.bx = bx;
+    block.by = by;
+    block.key = bx + "," + by;
+
+    for (var i = 0; i < 12; i++) {
+      var parts = block.tiles[i];
+      var slot = reflectSlot(template.slots[i], flip);
+      var x = slot[0] * INF_PITCH;
+      var y = slot[1] * INF_PITCH;
+      var w = slot[2] * INF_PITCH - WALL_GAP;
+      var h = slot[3] * INF_PITCH - WALL_GAP;
+      parts.tile.style.left = x + "px";
+      parts.tile.style.top = y + "px";
+      parts.tile.style.width = w + "px";
+      parts.tile.style.height = h + "px";
+      parts.tile.style.setProperty("--tile-pop", ((w + WALL_GAP) / w).toFixed(4));
+      var songIndex = (baseSlot + i) % songCount;
+      fillTile(parts, data.songs[songIndex], songIndex);
+    }
+  }
+
+  function ensureInfinitePool() {
+    if (!wallEl) return false;
+    var w = wallEl.clientWidth;
+    var h = wallEl.clientHeight;
+    if (!(w > 0 && h > 0)) return false;
+    infinite.viewW = w;
+    infinite.viewH = h;
+    var cols = Math.ceil(w / INF_BLOCK_W) + 1;
+    var rows = Math.ceil(h / INF_BLOCK_H) + 1;
+    var needed = cols * rows;
+    while (infinite.pool.length < needed) {
+      var block = createInfiniteBlock();
+      list.appendChild(block.el);
+      infinite.pool.push(block);
+    }
+    return true;
+  }
+
+  /* 只保留当前视口会碰到的块；离开的块隐藏后进自由池，新进视口的块拿它顶替 */
+  function updateInfiniteBlocks() {
+    if (!wallInfiniteActive || !infinite.viewW || !infinite.viewH) return;
+    var w = infinite.viewW, h = infinite.viewH;
+    var minBx = Math.floor((-infinite.camX) / INF_BLOCK_W);
+    var maxBx = Math.floor((-infinite.camX + w - 0.001) / INF_BLOCK_W);
+    var minBy = Math.floor((-infinite.camY) / INF_BLOCK_H);
+    var maxBy = Math.floor((-infinite.camY + h - 0.001) / INF_BLOCK_H);
+    var desired = [];
+    var desiredSet = Object.create(null);
+    for (var by = minBy; by <= maxBy; by++) {
+      for (var bx = minBx; bx <= maxBx; bx++) {
+        var key = bx + "," + by;
+        desired.push(key);
+        desiredSet[key] = true;
+      }
+    }
+    var free = [];
+    for (var i = 0; i < infinite.pool.length; i++) {
+      var block = infinite.pool[i];
+      if (block.key && desiredSet[block.key]) continue;
+      if (block.key) {
+        delete infinite.map[block.key];
+        block.key = "";
+      }
+      block.el.hidden = true;
+      free.push(block);
+    }
+    for (var j = 0; j < desired.length; j++) {
+      var want = desired[j];
+      if (infinite.map[want]) continue;
+      if (!free.length) {
+        var extra = createInfiniteBlock();
+        list.appendChild(extra.el);
+        infinite.pool.push(extra);
+        free.push(extra);
+      }
+      var target = free.pop();
+      var comma = want.indexOf(",");
+      var nbx = parseInt(want.slice(0, comma), 10);
+      var nby = parseInt(want.slice(comma + 1), 10);
+      assignInfiniteBlock(target, nbx, nby);
+      infinite.map[want] = target;
+    }
+  }
+
+  function applyInfiniteCamera() {
+    if (!list || !wallInfiniteActive) return;
+    list.style.transform = "translate3d(" + infinite.camX.toFixed(2) + "px," + infinite.camY.toFixed(2) + "px,0)";
+    updateInfiniteBlocks();
+  }
+
+  function setInfiniteCamera(x, y) {
+    infinite.camX = x;
+    infinite.camY = y;
+    applyInfiniteCamera();
+  }
+
+  function mountInfiniteWall() {
+    wallInfiniteActive = true;
+    infinite.map = Object.create(null);
+    for (var i = 0; i < infinite.pool.length; i++) {
+      var block = infinite.pool[i];
+      block.key = "";
+      block.bx = null;
+      block.by = null;
+      block.el.hidden = true;
+    }
+    list.replaceChildren();
+    for (var j = 0; j < infinite.pool.length; j++) list.appendChild(infinite.pool[j].el);
+    if (wallEl) wallEl.classList.add("wall--infinite");
+    list.classList.add("list--infinite");
+    if (wallHint) wallHint.hidden = false;
+    wallMode = "infinite";
+    if (ensureInfinitePool()) applyInfiniteCamera();
+  }
+
+  function unmountInfiniteWall() {
+    if (!wallInfiniteActive) return;
+    stopWallDrag();
+    wallInfiniteActive = false;
+    if (wallEl) wallEl.classList.remove("wall--infinite", "is-dragging");
+    if (list) {
+      list.classList.remove("list--infinite");
+      list.style.transform = "";
+    }
+    if (wallHint) wallHint.hidden = true;
+    for (var i = 0; i < infinite.pool.length; i++) infinite.pool[i].el.hidden = true;
+    infinite.map = Object.create(null);
+    wallMode = "";
+  }
+
+  /* ---------- 拖拽漫游与松手惯性（鼠标 / 触控笔；手机纵向滚动用有限墙） ---------- */
+  function stopWallInertia() {
+    if (infinite.raf) cancelAnimationFrame(infinite.raf);
+    infinite.raf = 0;
+  }
+
+  function stopWallDrag() {
+    stopWallInertia();
+    if (infinite.drag && wallEl && wallEl.releasePointerCapture) {
+      try { wallEl.releasePointerCapture(infinite.drag.id); } catch (error) { /* 已释放 */ }
+    }
+    infinite.drag = null;
+    if (wallEl) wallEl.classList.remove("is-dragging");
+  }
+
+  function onWallPointerDown(event) {
+    if (!wallInfiniteActive || infinite.drag) return;
+    if (event.button !== 0 || !event.isPrimary) return;
+    if (event.pointerType === "touch") return;
+    stopWallInertia();
+    infinite.suppressClick = false;
+    infinite.drag = {
+      id: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      camX: infinite.camX,
+      camY: infinite.camY,
+      lastX: event.clientX,
+      lastY: event.clientY,
+      lastT: event.timeStamp,
+      vx: 0,
+      vy: 0,
+      moved: false
+    };
+  }
+
+  function onWallPointerMove(event) {
+    var drag = infinite.drag;
+    if (!drag || drag.id !== event.pointerId) return;
+    var dx = event.clientX - drag.startX;
+    var dy = event.clientY - drag.startY;
+    if (!drag.moved) {
+      if (Math.hypot(dx, dy) < INF_DRAG_THRESHOLD) return;
+      drag.moved = true;
+      infinite.suppressClick = true;
+      if (wallEl) {
+        wallEl.classList.add("is-dragging");
+        if (wallEl.setPointerCapture) {
+          try { wallEl.setPointerCapture(event.pointerId); } catch (error) { /* 不支持捕获也能继续 */ }
+        }
+      }
+    }
+    if (event.cancelable) event.preventDefault();
+    var dt = event.timeStamp - drag.lastT;
+    if (dt > 0) {
+      drag.vx = (event.clientX - drag.lastX) / dt * 1000;
+      drag.vy = (event.clientY - drag.lastY) / dt * 1000;
+      drag.lastT = event.timeStamp;
+    }
+    drag.lastX = event.clientX;
+    drag.lastY = event.clientY;
+    setInfiniteCamera(drag.camX + dx, drag.camY + dy);
+  }
+
+  function onWallPointerUp(event) {
+    var drag = infinite.drag;
+    if (!drag || drag.id !== event.pointerId) return;
+    infinite.drag = null;
+    if (wallEl) {
+      wallEl.classList.remove("is-dragging");
+      if (wallEl.hasPointerCapture && wallEl.hasPointerCapture(event.pointerId)) {
+        try { wallEl.releasePointerCapture(event.pointerId); } catch (error) { /* 已释放 */ }
+      }
+    }
+    if (!drag.moved) return;
+    /* 拖完那一下 click 不能顺手复制了封套；没有 click 时下一拍自动解除 */
+    setTimeout(function () { infinite.suppressClick = false; }, 0);
+    var reduce = false;
+    try { reduce = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); } catch (error) { reduce = false; }
+    var stale = event.timeStamp - drag.lastT > 80;
+    var speed = Math.hypot(drag.vx, drag.vy);
+    if (reduce || stale || speed < INF_INERTIA.minSpeed) return;
+
+    var scale = Math.min(speed, INF_INERTIA.maxSpeed) / speed;
+    var vx = drag.vx * scale;
+    var vy = drag.vy * scale;
+    var x = infinite.camX;
+    var y = infinite.camY;
+    var last = 0;
+    var started = 0;
+    var tau = INF_INERTIA.timeConstant;
+    function coast(now) {
+      if (!wallInfiniteActive) { infinite.raf = 0; return; }
+      if (!started) { started = now; last = now; }
+      var dt = Math.min(50, now - last) / 1000;
+      last = now;
+      x += vx * dt;
+      y += vy * dt;
+      var decay = Math.exp(-dt * 1000 / tau);
+      vx *= decay;
+      vy *= decay;
+      setInfiniteCamera(x, y);
+      if (Math.hypot(vx, vy) > INF_INERTIA.restSpeed && now - started < 2400) {
+        infinite.raf = requestAnimationFrame(coast);
+      } else {
+        infinite.raf = 0;
+      }
+    }
+    infinite.raf = requestAnimationFrame(coast);
+  }
+
+  function onWallPointerCancel(event) {
+    if (!infinite.drag || infinite.drag.id !== event.pointerId) return;
+    stopWallDrag();
+  }
+
+  function onWallClickCapture(event) {
+    if (!infinite.suppressClick) return;
+    infinite.suppressClick = false;
+    if (event.detail !== 0) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  }
+
+  if (wallEl) {
+    wallEl.addEventListener("pointerdown", onWallPointerDown);
+    wallEl.addEventListener("click", onWallClickCapture, true);
+    window.addEventListener("pointermove", onWallPointerMove, { passive: false });
+    window.addEventListener("pointerup", onWallPointerUp);
+    window.addEventListener("pointercancel", onWallPointerCancel);
+    window.addEventListener("blur", stopWallDrag);
+  }
+
+  function queueSyncWallLayout() {
+    if (wallResizeRaf) return;
+    wallResizeRaf = requestAnimationFrame(function () {
+      wallResizeRaf = 0;
+      syncWallLayout();
+    });
+  }
+
+  function handleWallViewportChange() {
+    if (!wallEl || wallEl.clientWidth === 0) return;
+    if (wallInfiniteActive) {
+      if (ensureInfinitePool()) applyInfiniteCamera();
     } else {
-      tile.classList.add("is-fallback");
+      updateWallMetrics();
     }
-    art.addEventListener("error", function () {
-      tile.classList.add("is-fallback");
-      art.hidden = true;
-    });
+  }
 
-    var shade = document.createElement("span");
-    shade.className = "tile__shade";
-    shade.setAttribute("aria-hidden", "true");
-
-    var badge = document.createElement("span");
-    badge.className = "tile__badge";
-    badge.setAttribute("aria-hidden", "true");
-    var idx = document.createElement("span");
-    idx.className = "tile__index";
-    idx.textContent = String(songIndex + 1).padStart(2, "0");
-    badge.appendChild(idx);
-    if (song.lang) {
-      var lang = document.createElement("span");
-      lang.className = "tile__lang";
-      lang.textContent = LANG_LABELS[song.lang] || song.lang;
-      badge.appendChild(lang);
+  /* 视口变化或从别的页面切回来：该无限就无限，该有限就重排 */
+  function syncWallLayout() {
+    if (!wallEl || wallEl.clientWidth === 0) return;
+    var wantInfinite = !isWallMobile() && data.songs.length > 0 && lastVisible.length === data.songs.length;
+    if (wantInfinite !== wallInfiniteActive) {
+      render();
+      return;
     }
-
-    var body = document.createElement("span");
-    body.className = "tile__body";
-    var title = document.createElement("strong");
-    title.className = "tile__title";
-    title.textContent = song.title;
-    var artist = document.createElement("small");
-    artist.className = "tile__artist";
-    var subtitle = song.artist || "";
-    if (song.note) subtitle += (subtitle ? " · " : "") + song.note;
-    if (song.version) subtitle = (subtitle ? song.version + " · " : song.version) + subtitle;
-    artist.textContent = subtitle;
-    body.appendChild(title);
-    body.appendChild(artist);
-
-    var copy = document.createElement("span");
-    copy.className = "tile__copy";
-    copy.setAttribute("aria-hidden", "true");
-    copy.innerHTML =
-      '<svg class="tile__copy-icon" viewBox="0 0 24 24">' +
-      '<rect x="9" y="9" width="11" height="11" rx="2"/>' +
-      '<path d="M15 5H6a2 2 0 0 0-2 2v9"/>' +
-      "</svg>" +
-      '<svg class="tile__done-icon" viewBox="0 0 24 24">' +
-      '<path d="m5 12.5 4.5 4.5L19 7"/>' +
-      "</svg>";
-
-    tile.appendChild(art);
-    tile.appendChild(shade);
-    tile.appendChild(badge);
-    tile.appendChild(body);
-    tile.appendChild(copy);
-
-    var copiedTimer;
-    function markCopied() {
-      tile.classList.add("is-copied");
-      tile.setAttribute("aria-label", "已复制 " + song.title + " — " + song.artist);
-      clearTimeout(copiedTimer);
-      copiedTimer = setTimeout(function () {
-        tile.classList.remove("is-copied");
-        tile.setAttribute("aria-label", "复制 " + song.title + " — " + song.artist);
-      }, 1500);
-    }
-    tile.addEventListener("click", function () {
-      copySong(song);
-      markCopied();
-    });
-
-    return tile;
+    handleWallViewportChange();
   }
 
   /* ---------- 搜索索引 ----------
@@ -1051,13 +1465,12 @@
     item.el = makeTile(item.song, i, i);
   });
 
-  /* 列宽随视口变化：单位格和每张磁贴的悬停外扩倍数跟着重算；窄屏切换 6 列拼贴模板 */
+  /* 视口变化：单位格 / 无限池跟着重算；窄屏与筛选在有限拼贴和无限墙之间切换 */
   if (typeof ResizeObserver === "function") {
-    var wallResizeObserver = new ResizeObserver(updateWallMetrics);
-    wallResizeObserver.observe(list);
-  } else {
-    window.addEventListener("resize", updateWallMetrics, { passive: true });
+    var wallResizeObserver = new ResizeObserver(queueSyncWallLayout);
+    wallResizeObserver.observe(wallEl || list);
   }
+  window.addEventListener("resize", queueSyncWallLayout, { passive: true });
 
   function hits(item, tokens) {
     for (var i = 0; i < tokens.length; i++) {
@@ -1208,10 +1621,8 @@
     reelState.song = null;
     reelState.pos = 0;
     reelState.whole = -1;
-    if (currentTile) {
-      currentTile.classList.remove("is-current");
-      currentTile = null;
-    }
+    currentSongIndex = -1;
+    syncCurrentTiles();
     if (reelEl) reelEl.classList.remove("is-done", "is-settled");
     if (reelBtn) { reelBtn.disabled = false; reelBtn.textContent = "摇"; }
     if (reelCopy) reelCopy.hidden = true;
@@ -1226,9 +1637,8 @@
     var song = pool.length ? pool[reelMod(reelState.target, pool.length)].song : null;
     reelState.song = song;
     if (reelTrack) reelTrack.dataset.speed = "0";
-    if (currentTile) currentTile.classList.remove("is-current");
-    currentTile = (song && tileSongMap) ? tileSongMap.get(song) || null : null;
-    if (currentTile) currentTile.classList.add("is-current");
+    currentSongIndex = song ? data.songs.indexOf(song) : -1;
+    syncCurrentTiles();
     if (reelEl) {
       reelEl.classList.add("is-done");
       /* 先撤再加，连抽两次也能重播落定那一下 */
@@ -1266,10 +1676,8 @@
     reelState.target = ceilFrom + dist;
     reelState.spinning = true;
     reelState.whole = -1;
-    if (currentTile) {
-      currentTile.classList.remove("is-current");
-      currentTile = null;
-    }
+    currentSongIndex = -1;
+    syncCurrentTiles();
     if (reelEl) reelEl.classList.remove("is-done", "is-settled");
     if (reelCopy) reelCopy.hidden = true;
     if (reelBtn) { reelBtn.disabled = true; reelBtn.textContent = "…"; }
@@ -1325,7 +1733,7 @@
   });
   /* hidden 视图里量不到高度，切回歌单或改窗口尺寸后要把偏移重算一次 */
   document.addEventListener("vsl:pagechange", function () {
-    updateWallMetrics();
+    syncWallLayout();
     if (!reelState.spinning) reelDraw();
   });
   window.addEventListener("resize", function () {
@@ -1350,14 +1758,21 @@
       visible.push(item);
     }
 
-    list.replaceChildren.apply(
-      list,
-      visible.map(function (item, order) {
-        item.el.style.setProperty("--i", String(Math.min(order, 10)));
-        return item.el;
-      })
-    );
-    layoutWallTiles();
+    lastVisible = visible;
+    var wantInfinite = !isWallMobile() && data.songs.length > 0 && visible.length === data.songs.length;
+    if (wantInfinite) {
+      mountInfiniteWall();
+    } else {
+      if (wallInfiniteActive) unmountInfiniteWall();
+      list.replaceChildren.apply(
+        list,
+        visible.map(function (item, order) {
+          item.el.style.setProperty("--i", String(Math.min(order, 10)));
+          return item.el;
+        })
+      );
+      layoutWallTiles();
+    }
 
     empty.hidden = visible.length !== 0;
     clear.hidden = search.value.length === 0;
