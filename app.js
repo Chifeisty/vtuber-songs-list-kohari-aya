@@ -651,35 +651,97 @@
     return String(text || "").toLowerCase().replace(/\s+/g, "");
   }
 
-  /* ---------- 拼音首字母 ----------
-     中文站最实用的输入优化：用户打「hxn」比切输入法打「好想你」快。
-     表在 data/pinyin.js（GB2312 6763 字，gzip 约 15KB），
-     比给每首歌手标 py 字段可靠——fork 换数据的人不用管这件事。
-     表缺席就退化成纯中文子串匹配，不会报错。 */
-  var PY_LETTERS = (function () {
-    var groups = window.PINYIN_INITIALS;
+  /* ---------- 拼音搜索 ----------
+     中文站通用做法：原文、全拼、首字母、混拼（zhoujl / zhoujielun）都能命中，
+     多音字按全部读音匹配；排序上原文命中 > 标题拼音 > 歌手/备注拼音。
+     表在 data/pinyin.js（GB2312 6763 字按音节分组，约 28KB），
+     表缺席就退化成纯原文子串匹配，不会报错。 */
+  var PY_READINGS = (function () {
+    var groups = window.PINYIN_SYLLABLES;
     if (!groups) return null;
     var map = Object.create(null);
-    Object.keys(groups).forEach(function (letter) {
-      var chars = groups[letter];
-      for (var i = 0; i < chars.length; i++) map[chars[i]] = letter;
+    Object.keys(groups).forEach(function (syllable) {
+      var chars = groups[syllable];
+      for (var i = 0; i < chars.length; i++) {
+        var ch = chars[i];
+        if (!map[ch]) map[ch] = [];
+        map[ch].push(syllable);
+      }
     });
     return map;
   })();
 
   function toInitials(text) {
-    if (!PY_LETTERS) return "";
+    if (!PY_READINGS) return "";
     var out = "";
     var source = String(text || "").toLowerCase();
     for (var i = 0; i < source.length; i++) {
       var ch = source[i];
-      var letter = PY_LETTERS[ch];
-      if (letter) out += letter;
+      var readings = PY_READINGS[ch];
+      if (readings && readings.length) out += readings[0].charAt(0);
       /* 英文与数字原样留下：「恋爱ing」→ laing，「Wui229」→ wui229 */
       else if (/[a-z0-9]/.test(ch)) out += ch;
       else if (ch === " ") out += " ";
     }
     return out;
+  }
+
+  /* 把文本拆成连续可拼音/字母匹配的片段：汉字存全部读音，英文数字存字面字符，
+     空格和标点断开片段，避免把「周杰伦 中文」拼成跨字段的假匹配。 */
+  function toPinyinRuns(text) {
+    if (!PY_READINGS) return [];
+    var runs = [];
+    var current = null;
+    var source = String(text || "").toLowerCase();
+    for (var i = 0; i < source.length; i++) {
+      var ch = source[i];
+      var readings = PY_READINGS[ch];
+      if (readings) {
+        if (!current) { current = []; runs.push(current); }
+        current.push(readings);
+      } else if (/[a-z0-9]/.test(ch)) {
+        if (!current) { current = []; runs.push(current); }
+        current.push([ch]);
+      } else {
+        current = null;
+      }
+    }
+    return runs;
+  }
+
+  /* 逐字前缀匹配：每个汉字可吞掉查询里的 1..n 个字母（必须是某个读音的前缀），
+     所以 zhou、zjl、zhoujl、zhoujielun、jielun 都能命中「周杰伦」。 */
+  function matchRun(run, index, token, pos, memo) {
+    if (pos === token.length) return true;
+    if (index >= run.length) return false;
+    var key = index + ":" + pos;
+    if (key in memo) return memo[key];
+    var readings = run[index];
+    for (var r = 0; r < readings.length; r++) {
+      var py = readings[r];
+      var maxK = Math.min(py.length, token.length - pos);
+      for (var k = 1; k <= maxK; k++) {
+        if (token.substr(pos, k) !== py.substr(0, k)) break;
+        if (matchRun(run, index + 1, token, pos + k, memo)) {
+          memo[key] = true;
+          return true;
+        }
+      }
+    }
+    memo[key] = false;
+    return false;
+  }
+
+  function pinyinTokenInRuns(runs, token) {
+    if (!runs || !runs.length || !token) return false;
+    for (var i = 0; i < runs.length; i++) {
+      var run = runs[i];
+      var memo = Object.create(null);
+      for (var start = 0; start < run.length; start++) {
+        if (matchRun(run, start, token, 0, memo)) return true;
+      }
+    }
+    return false;
   }
 
   /* 按空格/逗号切词，全部命中才算（AND）。
@@ -847,7 +909,14 @@
       .filter(Boolean)
       .join(" ")
       .toLowerCase();
-    return { song: song, raw: raw, initials: toInitials(raw), el: null };
+    return {
+      song: song,
+      raw: raw,
+      initials: toInitials(raw),
+      pinyinRuns: toPinyinRuns(raw),
+      titleRuns: toPinyinRuns(String(song.title || "").toLowerCase()),
+      el: null
+    };
   });
 
   /* 行节点一次建好，之后只重排。以前每次输入都 rebuild 25 行
@@ -861,7 +930,7 @@
       var token = tokens[i];
       if (item.raw.indexOf(token) !== -1) continue;
       /* 拼音只对纯字母数字的 token 生效，中文 token 去比字母串没有意义 */
-      if (/^[a-z0-9]+$/.test(token) && item.initials.indexOf(token) !== -1) continue;
+      if (/^[a-z0-9]+$/.test(token) && pinyinTokenInRuns(item.pinyinRuns, token)) continue;
       return false;
     }
     return true;
@@ -1273,11 +1342,12 @@
         /* 歌手名也吃首字母：在这格里打 zjl 就能筛出周杰伦。
            只在输入是纯字母数字时才走拼音分支——否则打「周」会被转成 z，
            把所有 z 开头的歌手一起带出来。 */
-        var initials = /^[a-z0-9]+$/.test(q) ? q : "";
+        var alnum = /^[a-z0-9]+$/.test(q) ? q : "";
         build(options.filter(function (option) {
           if (option.value === "all") return true;
           var label = normalize(option.label);
-          return label.indexOf(q) !== -1 || (initials && toInitials(label).indexOf(initials) !== -1);
+          if (label.indexOf(q) !== -1) return true;
+          return !!(alnum && pinyinTokenInRuns(toPinyinRuns(label), alnum));
         }));
       });
     }
@@ -1790,10 +1860,13 @@
     if (!tokens.length) return 0;
     var joined = tokens.join("");
     var title = item.song.title.toLowerCase();
+    var alnum = /^[a-z0-9]+$/.test(joined);
     if (title.indexOf(joined) === 0) return 0;
     if (title.indexOf(joined) !== -1) return 1;
-    if (item.initials.indexOf(joined) !== -1) return 2;
-    return 3;
+    if (alnum && pinyinTokenInRuns(item.titleRuns, joined)) return 2;
+    if (item.raw.indexOf(joined) !== -1) return 3;
+    if (alnum && pinyinTokenInRuns(item.pinyinRuns, joined)) return 4;
+    return 5;
   }
 
   function renderPalette() {
