@@ -808,57 +808,21 @@
   }
 
   /* ---------- 唱片封套墙 ----------
-     每首歌一张程序生成封面的方形磁贴：封面由标题 + 歌手哈希出固定配色、图案和大字，
-     不需要外部封面图；信息层级照搬唱片封套 / Folia 海报墙：
-     顶部编号和标签、底部压暗层上的歌名与歌手、悬停轻微抬起和倾角、当前抽中曲目描边。 */
-  var TILE_PALETTES = [
-    ["#ff9db3", "#ffe0e8", "#5a1f35"],
-    ["#f7b267", "#fbe3b8", "#5a3412"],
-    ["#7bdff2", "#d6f6ff", "#0f4558"],
-    ["#8fd9b6", "#dcf8ea", "#124a38"],
-    ["#b8a7ff", "#e9e2ff", "#2c1c66"],
-    ["#ffd36e", "#fff2bf", "#5a3c00"],
-    ["#ff9b85", "#ffd8cf", "#5b2015"],
-    ["#8fb8e8", "#dbe9fb", "#163052"],
-    ["#72cdc4", "#d2f4f0", "#0e4744"],
-    ["#e6a4d0", "#f9def0", "#511d43"],
-    ["#b9cf6a", "#eff6c4", "#354100"],
-    ["#f08c8c", "#7a3652", "#fff7f0"]
-  ];
+     视觉照 Folia 的 Bravais 海报墙：真实专辑封面铺满方形海报，底部压一层主题渐隐，
+     上面放粗体歌名和小字歌手；左上角是平角编号牌（编号 · 语言），右上角悬停时
+     露出复制键；正在抽中的那张套主题色内描边。悬停时磁贴向外撑满 8px 缝隙并
+     提亮，像从墙上浮起来。封面来自 data/streamer.js 的 cover 字段（本地 assets/covers）。 */
   var tileSongMap = typeof WeakMap === "function" ? new WeakMap() : null;
   var currentTile = null;
-  var tileTiltEnabled = false;
-  try {
-    tileTiltEnabled = !(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) &&
-      !!(window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches);
-  } catch (error) {
-    tileTiltEnabled = false;
-  }
 
-  function hashText(text) {
-    var h = 2166136261;
-    var source = String(text || "");
-    for (var i = 0; i < source.length; i++) {
-      h ^= source.charCodeAt(i);
-      h = Math.imul ? Math.imul(h, 16777619) : (h * 16777619) | 0;
+  /* 悬停外扩倍数：按磁贴实际宽度算出 (宽 + 缝隙) / 宽，正好吃满 8px 的缝隙 */
+  function updateTilePop() {
+    if (!list) return;
+    var first = list.querySelector(".tile");
+    var width = first ? first.getBoundingClientRect().width : 0;
+    if (width > 0) {
+      list.style.setProperty("--tile-pop", ((width + 8) / width).toFixed(4));
     }
-    return h >>> 0;
-  }
-
-  function tileGlyph(song) {
-    var title = String((song && song.title) || "").trim();
-    if (!title) return "♪";
-    var first = title.charAt(0);
-    if (/[\u3400-\u9fff]/.test(first)) {
-      /* 「一」「的」这种开头做大字像个横杠/小方块，换成第二个字更好认 */
-      if ((first === "一" || first === "的") && title.length > 1 && /[\u3400-\u9fff]/.test(title.charAt(1))) {
-        return title.charAt(1);
-      }
-      return first;
-    }
-    var words = title.split(/[^A-Za-z0-9]+/).filter(Boolean);
-    if (words.length > 1) return (words[0].charAt(0) + words[1].charAt(0)).toUpperCase();
-    return title.slice(0, 2).toUpperCase();
   }
 
   function makeTile(song, songIndex, orderIndex) {
@@ -866,66 +830,54 @@
     tile.type = "button";
     tile.className = "tile reveal";
     tile.style.setProperty("--i", String(Math.min(orderIndex, 10)));
-
-    var seed = hashText(song.title + "\u0001" + song.artist);
-    var palette = TILE_PALETTES[seed % TILE_PALETTES.length];
-    tile.style.setProperty("--cover-a", palette[0]);
-    tile.style.setProperty("--cover-b", palette[1]);
-    tile.style.setProperty("--cover-ink", palette[2]);
-    tile.dataset.pattern = String((seed >>> 8) % 4);
-    var glyphText = tileGlyph(song);
     tile.setAttribute("aria-label", "复制 " + song.title + " — " + song.artist);
     if (tileSongMap) tileSongMap.set(song, tile);
 
-    var art = document.createElement("span");
+    var art = document.createElement("img");
     art.className = "tile__art";
-    art.setAttribute("aria-hidden", "true");
-    var glyph = document.createElement("span");
-    glyph.className = "tile__glyph" + (glyphText.length > 1 ? " tile__glyph--latin" : "");
-    glyph.textContent = glyphText;
-    art.appendChild(glyph);
+    art.alt = "";
+    art.decoding = "async";
+    art.loading = orderIndex < 12 ? "eager" : "lazy";
+    art.draggable = false;
+    if (song.cover) {
+      art.src = song.cover;
+    } else {
+      tile.classList.add("is-fallback");
+    }
+    art.addEventListener("error", function () {
+      tile.classList.add("is-fallback");
+      art.hidden = true;
+    });
 
     var shade = document.createElement("span");
     shade.className = "tile__shade";
     shade.setAttribute("aria-hidden", "true");
 
-    var top = document.createElement("span");
-    top.className = "tile__top";
+    var badge = document.createElement("span");
+    badge.className = "tile__badge";
+    badge.setAttribute("aria-hidden", "true");
     var idx = document.createElement("span");
     idx.className = "tile__index";
     idx.textContent = String(songIndex + 1).padStart(2, "0");
-    top.appendChild(idx);
-
-    var tags = document.createElement("span");
-    tags.className = "tile__tags";
+    badge.appendChild(idx);
     if (song.lang) {
       var lang = document.createElement("span");
       lang.className = "tile__lang";
       lang.textContent = LANG_LABELS[song.lang] || song.lang;
-      tags.appendChild(lang);
+      badge.appendChild(lang);
     }
-    if (song.version) {
-      var version = document.createElement("span");
-      version.className = "tile__badge";
-      version.textContent = song.version;
-      tags.appendChild(version);
-    }
-    if (song.note) {
-      var note = document.createElement("span");
-      note.className = "tile__note";
-      note.textContent = song.note;
-      tags.appendChild(note);
-    }
-    top.appendChild(tags);
 
     var body = document.createElement("span");
     body.className = "tile__body";
-    var title = document.createElement("span");
+    var title = document.createElement("strong");
     title.className = "tile__title";
     title.textContent = song.title;
-    var artist = document.createElement("span");
+    var artist = document.createElement("small");
     artist.className = "tile__artist";
-    artist.textContent = song.artist;
+    var subtitle = song.artist || "";
+    if (song.note) subtitle += (subtitle ? " · " : "") + song.note;
+    if (song.version) subtitle = (subtitle ? song.version + " · " : song.version) + subtitle;
+    artist.textContent = subtitle;
     body.appendChild(title);
     body.appendChild(artist);
 
@@ -943,7 +895,7 @@
 
     tile.appendChild(art);
     tile.appendChild(shade);
-    tile.appendChild(top);
+    tile.appendChild(badge);
     tile.appendChild(body);
     tile.appendChild(copy);
 
@@ -961,21 +913,6 @@
       copySong(song);
       markCopied();
     });
-
-    if (tileTiltEnabled) {
-      tile.addEventListener("pointermove", function (event) {
-        var rect = tile.getBoundingClientRect();
-        if (!rect.width || !rect.height) return;
-        var px = (event.clientX - rect.left) / rect.width - 0.5;
-        var py = (event.clientY - rect.top) / rect.height - 0.5;
-        tile.style.setProperty("--ry", (px * 7).toFixed(2) + "deg");
-        tile.style.setProperty("--rx", (-py * 7).toFixed(2) + "deg");
-      });
-      tile.addEventListener("pointerleave", function () {
-        tile.style.removeProperty("--rx");
-        tile.style.removeProperty("--ry");
-      });
-    }
 
     return tile;
   }
@@ -1009,6 +946,14 @@
   INDEX.forEach(function (item, i) {
     item.el = makeTile(item.song, i, i);
   });
+
+  /* 列宽随视口变化，悬停外扩倍数跟着重算；不支持 ResizeObserver 就退回窗口 resize */
+  if (typeof ResizeObserver === "function") {
+    var tileResizeObserver = new ResizeObserver(updateTilePop);
+    tileResizeObserver.observe(list);
+  } else {
+    window.addEventListener("resize", updateTilePop, { passive: true });
+  }
 
   function hits(item, tokens) {
     for (var i = 0; i < tokens.length; i++) {
@@ -1307,6 +1252,7 @@
         return item.el;
       })
     );
+    updateTilePop();
 
     empty.hidden = visible.length !== 0;
     clear.hidden = search.value.length === 0;
@@ -2544,8 +2490,10 @@
       pctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
       bands = [];
-      /* 只认当前这一页的内容边界：歌单页是列表，其他页是内容容器 */
-      var rail = document.querySelector(".view:not([hidden]) [data-rail]");
+      /* 只认当前这一页的内容边界：歌单页的整面墙铺满视口，粒子带按搜索区边界留，
+         其他页仍然用内容容器 */
+      var rail = document.querySelector(".view:not([hidden]) [data-petal-rail]") ||
+        document.querySelector(".view:not([hidden]) [data-rail]");
       if (rail) {
         var r = rail.getBoundingClientRect();
         if (r.left > 104) bands.push([0, r.left]);

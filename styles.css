@@ -928,7 +928,7 @@ kbd {
 .board {
   max-width: 1100px;
   margin: 0 auto;
-  padding: 0 clamp(20px, 5vw, 32px) 100px;
+  padding: 0 clamp(20px, 5vw, 32px) 0;
 }
 
 .board__head {
@@ -1579,25 +1579,98 @@ kbd {
   border: 0;
 }
 
-/* 唱片封套墙：方形磁贴按宽度自适应列数，桌面 6 列、平板 4 列、手机 2 列 */
+/* ==========================================================================
+   唱片封套墙 · Folia Bravais 海报墙
+   --------------------------------------------------------------------------
+   一面墙：整面墙由真实专辑封面铺成，8px 缝隙、方角满版海报。墙底是主题底色 +
+   两团主题色光晕 + 细颗粒；海报底部压一层主题渐隐，上面放粗体歌名与小字歌手；
+   左上角平角编号牌（编号 · 语言），正在抽中的那张套主题色内描边；悬停时磁贴
+   向外撑满 8px 缝隙并提亮，像从墙上浮起来。
+   日光主题（糖果粉 / 莱茵生命）压白底渐隐 + 深墨字，暗夜主题（深夜 / P5）
+   压黑底渐隐 + 浅色字，对应 Folia 的 daylight / dark 两套墙面。 */
+.wall {
+  --wall-bg: #f2ecef;
+  --wall-ink: #1c1917;
+  --wall-shade-rgb: 255 255 255;
+  --wall-poster-bg: #e8dfe5;
+  --wall-accent: var(--accent);
+  --wall-accent-ink: var(--accent-deep);
+  --wall-secondary: #a58ce8;
+  --wall-grain: 0.07;
+  position: relative;
+  margin: 0 0 clamp(44px, 6vw, 80px);
+  padding: clamp(14px, 2vw, 24px) clamp(12px, 2vw, 28px) clamp(28px, 3.6vw, 48px);
+  isolation: isolate;
+  color: var(--wall-ink);
+  background:
+    radial-gradient(circle at 14% 12%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 29%),
+    radial-gradient(circle at 86% 82%, color-mix(in srgb, var(--wall-secondary) 20%, transparent), transparent 32%),
+    var(--wall-bg);
+}
+
+/* 细颗粒：和 Folia 墙面的印刷噪点同一手法，soft-light 压在墙与海报上 */
+.wall::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  opacity: var(--wall-grain);
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.92' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E");
+  mix-blend-mode: soft-light;
+}
+
+html[data-theme="night"] .wall {
+  --wall-bg: #0d0912;
+  --wall-ink: #f8eef4;
+  --wall-shade-rgb: 0 0 0;
+  --wall-poster-bg: #241b2e;
+  --wall-accent: var(--accent);
+  --wall-accent-ink: var(--accent);
+  --wall-secondary: #7d5fe0;
+  --wall-grain: 0.13;
+}
+
+html[data-theme="rhine"] .wall {
+  --wall-bg: #e8eff3;
+  --wall-ink: #0c1a22;
+  --wall-shade-rgb: 255 255 255;
+  --wall-poster-bg: #d7e3ea;
+  --wall-accent: var(--accent);
+  --wall-accent-ink: var(--accent-deep);
+  --wall-secondary: #4c86d8;
+  --wall-grain: 0.07;
+}
+
+html[data-theme="p5"] .wall {
+  --wall-bg: #08080a;
+  --wall-ink: #f7f3ec;
+  --wall-shade-rgb: 0 0 0;
+  --wall-poster-bg: #1b171c;
+  --wall-accent: var(--accent-deep);
+  --wall-accent-ink: var(--accent-deep);
+  --wall-secondary: #ff7a3d;
+  --wall-grain: 0.12;
+}
+
 .list {
+  position: relative;
+  z-index: 1;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-  gap: clamp(8px, 1.1vw, 12px);
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
 }
 
 .tile {
-  --rx: 0deg;
-  --ry: 0deg;
   position: relative;
   display: block;
   width: 100%;
   aspect-ratio: 1 / 1;
   padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  background: var(--surface);
-  color: #fff;
+  border: 0;
+  border-radius: 0;
+  background: var(--wall-poster-bg);
+  color: var(--wall-ink);
   font-family: inherit;
   text-align: left;
   overflow: hidden;
@@ -1605,16 +1678,17 @@ kbd {
   appearance: none;
   -webkit-appearance: none;
   isolation: isolate;
-  box-shadow: 0 4px 16px rgba(var(--shadow-rgb), 0.05);
-  transform: perspective(760px) rotateX(var(--rx)) rotateY(var(--ry));
-  transition: transform 180ms ease-out, border-color var(--dur-2) var(--ease), box-shadow var(--dur-2) var(--ease);
+  /* 海报内文字、排版间距都按磁贴自身宽度伸缩 */
+  container-type: inline-size;
+  contain: layout paint;
+  transition: transform 300ms cubic-bezier(0.22, 0.72, 0.28, 1), filter 300ms ease, box-shadow 300ms ease;
 }
 
 .tile:hover,
 .tile:focus-visible {
-  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
-  box-shadow: 0 16px 34px rgba(var(--shadow-rgb), 0.18);
-  transform: perspective(760px) rotateX(var(--rx)) rotateY(var(--ry)) translateY(-4px);
+  z-index: 3;
+  transform: scale(var(--tile-pop, 1.048));
+  filter: saturate(1.08) brightness(1.05);
 }
 
 .tile:focus-visible {
@@ -1626,220 +1700,161 @@ kbd {
   position: absolute;
   inset: 0;
   display: block;
-  background: linear-gradient(145deg, var(--cover-a), var(--cover-b));
-  transition: transform 480ms var(--ease);
-}
-
-.tile:hover .tile__art,
-.tile:focus-visible .tile__art {
-  transform: scale(1.045);
-}
-
-.tile__art::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  display: block;
-}
-
-/* 四种程序封面图案：斜纹 / 网点 / 同心圆 / 方格 */
-.tile[data-pattern="0"] .tile__art::before {
-  background-image: repeating-linear-gradient(115deg, transparent 0 12px, var(--cover-ink) 12px 13px);
-  opacity: 0.11;
-}
-
-.tile[data-pattern="1"] .tile__art::before {
-  background-image: radial-gradient(var(--cover-ink) 1.2px, transparent 1.4px);
-  background-size: 11px 11px;
-  opacity: 0.16;
-}
-
-.tile[data-pattern="2"] .tile__art::before {
-  background: radial-gradient(circle at 78% 24%, transparent 0 25%, var(--cover-ink) 25% 26%, transparent 26% 38%, var(--cover-ink) 38% 39%, transparent 39% 52%, var(--cover-ink) 52% 53%, transparent 53%);
-  opacity: 0.12;
-}
-
-.tile[data-pattern="3"] .tile__art::before {
-  background-image: linear-gradient(var(--cover-ink) 1px, transparent 1px), linear-gradient(90deg, var(--cover-ink) 1px, transparent 1px);
-  background-size: 18px 18px;
-  opacity: 0.1;
-}
-
-.tile__glyph {
-  position: absolute;
-  top: 42%;
-  right: 9px;
-  display: block;
-  font-family: "Fusion Pixel", "Microsoft YaHei", monospace;
-  font-size: clamp(46px, 8vw, 76px);
-  line-height: 1;
-  letter-spacing: -0.04em;
-  color: var(--cover-ink);
-  opacity: 0.78;
-  white-space: nowrap;
-  transform: translateY(-50%);
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
   pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
 }
 
-.tile__glyph--latin {
-  font-size: clamp(32px, 5vw, 48px);
-  opacity: 0.68;
+.tile.is-fallback {
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--wall-accent) 58%, #fff),
+    color-mix(in srgb, var(--wall-accent) 32%, #1c1420)
+  );
+}
+
+.tile.is-fallback .tile__art {
+  display: none;
 }
 
 .tile__shade {
   position: absolute;
   inset: 0;
+  z-index: 1;
   display: block;
-  background: linear-gradient(180deg, rgba(10, 8, 12, 0) 34%, rgba(10, 8, 12, 0.58) 68%, rgba(10, 8, 12, 0.9) 100%);
+  background: linear-gradient(
+    180deg,
+    rgb(var(--wall-shade-rgb) / 5%) 34%,
+    rgb(var(--wall-shade-rgb) / 24%) 56%,
+    rgb(var(--wall-shade-rgb) / 92%) 100%
+  );
   pointer-events: none;
 }
 
-.tile__top {
+/* 左上角编号牌：编号 · 语言，平角、深色半透明底，和 Folia 的「种类 · 数量」牌一致 */
+.tile__badge {
   position: absolute;
-  top: 10px;
-  left: 10px;
-  right: 10px;
-  z-index: 2;
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 6px;
-  pointer-events: none;
-}
-
-.tile__index,
-.tile__lang,
-.tile__badge,
-.tile__note {
+  top: clamp(8px, 6.4cqw, 14px);
+  left: clamp(8px, 6.4cqw, 14px);
+  z-index: 3;
   display: inline-flex;
   align-items: center;
-  height: 22px;
-  padding: 0 7px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  background: rgba(16, 11, 17, 0.45);
-  color: #fff;
-  font-size: 10px;
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: 0.02em;
-  white-space: nowrap;
-  backdrop-filter: blur(6px);
-}
-
-.tile__index {
-  flex: none;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  background: rgba(16, 11, 17, 0.58);
-}
-
-.tile__tags {
-  display: inline-flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
   gap: 4px;
-  max-width: 78%;
+  padding: clamp(3px, 2.8cqw, 5px) clamp(5px, 4cqw, 8px);
+  background: rgb(var(--wall-shade-rgb) / 62%);
+  color: var(--wall-ink);
+  font-size: clamp(9px, 6.2cqw, 11px);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+  pointer-events: none;
 }
 
-.tile__note {
-  background: rgba(255, 255, 255, 0.92);
-  border-color: transparent;
-  color: #1b151d;
+.tile__lang {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  opacity: 0.82;
 }
 
-.tile__badge {
-  background: var(--accent);
-  border-color: transparent;
+.tile__lang::before {
+  content: "·";
+  opacity: 0.7;
+}
+
+/* 右上角复制键：平时藏起来，悬停 / 聚焦 / 已复制时出现；触屏常驻 */
+.tile__copy {
+  position: absolute;
+  top: clamp(8px, 6.4cqw, 14px);
+  right: clamp(8px, 6.4cqw, 14px);
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: clamp(20px, 15.5cqw, 28px);
+  height: clamp(20px, 15.5cqw, 28px);
+  background: rgb(var(--wall-shade-rgb) / 62%);
+  color: var(--wall-ink);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms ease, background-color 200ms ease, color 200ms ease;
+}
+
+.tile:hover .tile__copy,
+.tile:focus-visible .tile__copy,
+.tile.is-copied .tile__copy {
+  opacity: 1;
+}
+
+.tile__copy svg {
+  grid-area: 1 / 1;
+  width: 55%;
+  height: 55%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: opacity 160ms ease, transform 260ms var(--ease);
+}
+
+.tile__copy .tile__done-icon {
+  opacity: 0;
+  stroke-width: 2.4;
+  transform: scale(0.5) rotate(-12deg);
 }
 
 .tile__body {
   position: absolute;
-  left: 11px;
-  right: 40px;
-  bottom: 10px;
+  right: clamp(9px, 7.4cqw, 17px);
+  bottom: clamp(9px, 7cqw, 17px);
+  left: clamp(9px, 7.4cqw, 17px);
   z-index: 2;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
   pointer-events: none;
 }
 
+/* 满版海报的大字：紧字距、紧行高、最多三行，和 Folia 的 WallTitle 同一路数 */
 .tile__title {
   display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
   overflow: hidden;
-  color: #fffaf7;
-  font-size: 15px;
-  font-weight: 700;
-  line-height: 1.28;
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.35);
-  word-break: break-word;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  margin-block: -0.14em;
+  padding-block: 0.14em;
+  color: inherit;
+  font-size: clamp(16px, 17cqw, 31px);
+  font-weight: 800;
+  line-height: 0.98;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 
 .tile__artist {
   display: block;
   overflow: hidden;
-  color: rgba(255, 255, 255, 0.8);
-  font-size: 11px;
-  line-height: 1.35;
+  font-size: clamp(10px, 7.4cqw, 13px);
+  font-weight: 650;
+  line-height: 1.2;
+  opacity: 0.78;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.tile__copy {
-  position: absolute;
-  right: 10px;
-  bottom: 10px;
-  z-index: 2;
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  border-radius: 50%;
-  background: rgba(16, 11, 17, 0.45);
-  color: #fff;
-  opacity: 0.78;
-  pointer-events: none;
-  backdrop-filter: blur(6px);
-  transition: opacity var(--dur-2) var(--ease), transform var(--dur-2) var(--ease), background var(--dur-2) var(--ease), color var(--dur-2) var(--ease);
-}
-
-.tile__copy svg {
-  grid-area: 1 / 1;
-  width: 13px;
-  height: 13px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  transition: opacity var(--dur-1) var(--ease), transform var(--dur-2) var(--ease);
-}
-
-.tile__copy .tile__done-icon {
-  opacity: 0;
-  stroke-width: 2.3;
-  transform: scale(0.5) rotate(-12deg);
-}
-
-.tile:hover .tile__copy,
-.tile:focus-visible .tile__copy {
-  opacity: 1;
-  transform: scale(1.05);
-}
-
-.tile.is-copied {
-  border-color: var(--accent);
-}
-
 .tile.is-copied .tile__copy {
   opacity: 1;
+  background: var(--wall-accent-ink);
   color: #fff;
-  background: var(--accent);
-  border-color: transparent;
 }
 
 .tile.is-copied .tile__copy-icon {
@@ -1852,20 +1867,26 @@ kbd {
   transform: scale(1) rotate(0);
 }
 
+/* 正在抽中的曲目：主题色 2px 内描边 + 内侧发丝线 + 柔和内发光（同 Folia 的 is-current） */
 .tile.is-current {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent), 0 16px 34px rgba(var(--shadow-rgb), 0.18);
+  z-index: 2;
 }
 
-.tile.is-current::after {
+.tile.is-current::before {
   content: "";
   position: absolute;
   inset: 0;
-  z-index: 3;
-  border: 2px solid var(--accent);
-  border-radius: inherit;
-  box-shadow: inset 0 0 18px -8px var(--accent);
+  z-index: 4;
+  border: 2px solid var(--wall-accent);
+  box-shadow:
+    inset 0 0 0 1px rgb(var(--wall-shade-rgb) / 52%),
+    inset 0 0 15px -7px color-mix(in srgb, var(--wall-accent) 46%, transparent);
   pointer-events: none;
+}
+
+.tile.is-current .tile__badge {
+  color: var(--wall-accent-ink);
+  background: rgb(var(--wall-shade-rgb) / 78%);
 }
 
 .reveal {
@@ -1878,8 +1899,20 @@ kbd {
   to { opacity: 1; transform: translateY(0); }
 }
 
+/* 磁贴入场：整墙自下而上落位，比通用 fadeUp 短促一点，像 Folia 整墙落回 */
+.tile.reveal {
+  animation-name: tileIn;
+  animation-duration: 0.55s;
+  animation-delay: calc(var(--i, 0) * 34ms);
+}
+
+@keyframes tileIn {
+  from { opacity: 0; transform: translateY(14px) scale(0.94); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
 /* 首屏那轮交错淡入播完后由 JS 挂上 .is-ready。
-   行节点是复用的，被 replaceChildren 挪位置会重播 fadeUp，
+   节点是复用的，被 replaceChildren 挪位置会重播动画，
    中文输入法连打时整列表会一闪一闪；筛选用即时切换更利落。 */
 .list.is-ready .tile {
   animation: none;
@@ -1891,6 +1924,14 @@ kbd {
   border: 1px dashed var(--border);
   border-radius: var(--radius);
   background: var(--surface);
+}
+
+.wall .empty {
+  position: relative;
+  z-index: 1;
+  border-radius: 0;
+  border-color: color-mix(in srgb, var(--wall-ink) 24%, transparent);
+  background: transparent;
 }
 
 .empty__eyes {
@@ -2812,17 +2853,13 @@ html[data-theme="rhine"] {
 
 :where(html[data-theme="rhine"]) .icon-btn,
 :where(html[data-theme="rhine"]) .tile__copy,
-:where(html[data-theme="rhine"]) .tile,
 :where(html[data-theme="rhine"]) .pcta__btn,
 :where(html[data-theme="rhine"]) .theme-option {
   border-radius: 4px;
 }
 
 :where(html[data-theme="rhine"]) .pill,
-:where(html[data-theme="rhine"]) .tile__index,
-:where(html[data-theme="rhine"]) .tile__lang,
 :where(html[data-theme="rhine"]) .tile__badge,
-:where(html[data-theme="rhine"]) .tile__note,
 :where(html[data-theme="rhine"]) kbd {
   border-radius: 3px;
 }
@@ -2834,16 +2871,6 @@ html[data-theme="rhine"] {
 :where(html[data-theme="rhine"]) .palette__dialog,
 :where(html[data-theme="rhine"]) .reel {
   border-radius: 4px;
-}
-
-/* 莱茵生命的封套墙也收平：小圆角、发丝线描边，悬停只轻轻抬起 */
-:where(html[data-theme="rhine"]) .tile {
-  box-shadow: none;
-}
-
-:where(html[data-theme="rhine"]) .tile:hover,
-:where(html[data-theme="rhine"]) .tile:focus-visible {
-  box-shadow: 0 0 0 1px rgba(var(--accent-rgb), 0.35);
 }
 
 :where(html[data-theme="rhine"]) .pcard,
@@ -3045,13 +3072,10 @@ html[data-theme="p5"] .stage__poses {
   );
 }
 
-:where(html[data-theme="p5"]) .tile {
-  border-color: rgba(247, 243, 236, 0.15);
-}
-
-:where(html[data-theme="p5"]) .tile:hover,
+/* 切角会裁掉外侧 outline，P5 的键盘焦点改用内侧色环 */
 :where(html[data-theme="p5"]) .tile:focus-visible {
-  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.4), 0 0 0 1px var(--accent);
+  outline: none;
+  box-shadow: inset 0 0 0 3px var(--accent);
 }
 
 :where(html[data-theme="p5"]) .tile__index {
@@ -3063,11 +3087,6 @@ html[data-theme="p5"] .stage__poses {
   border-radius: 0;
   font-weight: 700;
   letter-spacing: 0.04em;
-}
-
-:where(html[data-theme="p5"]) .tile__lang,
-:where(html[data-theme="p5"]) .tile__note {
-  border-radius: 0;
 }
 
 :where(html[data-theme="p5"]) .search input {
@@ -3234,7 +3253,7 @@ html[data-theme="p5"] .stage__poses {
   }
   .songhero .hero__title { font-size: clamp(30px, 8vw, 48px); }
 
-  .board { padding: 0 16px 64px; }
+  .board { padding: 0 16px 0; }
   .board__head {
     flex-direction: column;
     align-items: stretch;
@@ -3302,39 +3321,15 @@ html[data-theme="p5"] .stage__poses {
     font-size: 13px;
   }
 
+  .wall {
+    margin-bottom: 48px;
+    padding: 14px 12px 28px;
+  }
   .list {
-    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
     gap: 8px;
   }
-  .tile {
-    border-radius: 13px;
-  }
-  .tile__top {
-    top: 8px;
-    left: 8px;
-    right: 8px;
-  }
-  .tile__body {
-    left: 9px;
-    right: 34px;
-    bottom: 8px;
-  }
-  .tile__title { font-size: 13px; }
-  .tile__artist { font-size: 10px; }
-  .tile__copy {
-    right: 8px;
-    bottom: 8px;
-    width: 22px;
-    height: 22px;
-  }
-  .tile__index,
-  .tile__lang,
-  .tile__badge,
-  .tile__note {
-    height: 20px;
-    padding: 0 6px;
-    font-size: 9px;
-  }
+  .wall .empty { padding: 52px 16px; }
 
   /* ---- 关于页 ---- */
   .pwrap { padding: 22px 16px 64px; }
@@ -3396,18 +3391,17 @@ html[data-theme="p5"] .stage__poses {
   }
 }
 
-/* 触屏没有 hover：去掉鼠标态的位移，改成按压反馈 */
+/* 触屏没有 hover：去掉鼠标态的外扩与提亮，改成按压反馈，复制键常驻可见 */
 @media (hover: none) {
   .tile:hover {
     transform: none;
-    border-color: var(--border);
-    box-shadow: 0 4px 16px rgba(var(--shadow-rgb), 0.05);
+    filter: none;
   }
-  .tile:hover .tile__art { transform: none; }
   .tile:active {
-    transform: scale(0.985);
-    border-color: var(--accent);
+    transform: scale(0.98);
+    filter: saturate(1.06) brightness(1.04);
   }
+  .tile__copy { opacity: 1; }
   .dropdown__trigger:hover { transform: none; }
 }
 
@@ -3442,7 +3436,6 @@ html[data-theme="p5"] .stage__poses {
 
 /* 高分屏上 1px 描边显得钝，半像素更利落；不影响切角皮肤 */
 @media (min-resolution: 2dppx) {
-  .tile,
   .pill,
   .search input,
   .dropdown__panel,
