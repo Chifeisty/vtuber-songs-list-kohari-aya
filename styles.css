@@ -2094,6 +2094,10 @@ html.scene-transitioning {
   align-items: center;
   gap: 12px;
   padding: 18px 20px;
+}
+
+/* 有输入/结果时才出现输入框下方的分隔线和结果区；刚打开时只有一个搜索框 */
+.palette.has-query .palette__input-wrap {
   border-bottom: 1px solid var(--border);
 }
 

@@ -63,6 +63,7 @@
   var palette = document.getElementById("palette");
   var paletteInput = document.getElementById("paletteInput");
   var paletteResults = document.getElementById("paletteResults");
+  var paletteFooter = palette.querySelector(".palette__footer");
   var toTop = document.getElementById("toTop");
 
   var LANG_LABELS = { jp: "日文", zh: "中文", en: "英文" };
@@ -1797,11 +1798,26 @@
 
   function renderPalette() {
     var tokens = tokenize(paletteInput.value);
+    paletteResults.replaceChildren();
+
+    /* 打开时只留一个搜索框：没输入就不列任何曲目，也不显示底部操作提示。
+       搜索结果出现后才展开结果区和快捷键说明；清空输入会重新收起。 */
+    if (!tokens.length) {
+      paletteMatches = [];
+      paletteIndex = 0;
+      palette.classList.remove("has-query");
+      paletteResults.hidden = true;
+      if (paletteFooter) paletteFooter.hidden = true;
+      return;
+    }
+
+    palette.classList.add("has-query");
+    paletteResults.hidden = false;
     paletteMatches = INDEX.map(function (item, index) {
       return { song: item.song, index: index, item: item };
     })
       .filter(function (entry) {
-        return !tokens.length || hits(entry.item, tokens);
+        return hits(entry.item, tokens);
       })
       .sort(function (a, b) {
         return paletteRank(a.item, tokens) - paletteRank(b.item, tokens) || a.index - b.index;
@@ -1809,9 +1825,9 @@
       .slice(0, 12);
 
     if (paletteIndex >= paletteMatches.length) paletteIndex = 0;
-    paletteResults.replaceChildren();
 
     if (!paletteMatches.length) {
+      if (paletteFooter) paletteFooter.hidden = true;
       var none = document.createElement("div");
       none.className = "palette__empty";
       none.textContent = "没有匹配的歌，换个词试试";
@@ -1819,9 +1835,10 @@
       return;
     }
 
+    if (paletteFooter) paletteFooter.hidden = false;
     var group = document.createElement("div");
     group.className = "palette__group";
-    group.textContent = (tokens.length ? "搜索结果 · " : "全部曲目 · ") + paletteMatches.length;
+    group.textContent = "搜索结果 · " + paletteMatches.length;
     paletteResults.appendChild(group);
 
     paletteMatches.forEach(function (item, i) {
