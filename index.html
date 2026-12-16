@@ -7,7 +7,15 @@
   <title>小针彩 · 点歌单</title>
   <link rel="icon" type="image/png" sizes="40x40" href="assets/favicon.png">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=20261216j">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "./assets/three/three.module.js",
+      "three/addons/": "./assets/three/addons/"
+    }
+  }
+  </script>
 </head>
 <body>
   <div class="ambient" aria-hidden="true">
@@ -117,6 +125,19 @@
             <span class="hint--touch">点击曲目复制歌名</span>
           </p>
         </div>
+
+        <!-- 命运滚轮：three.js 真 3D 机身，可拖拽旋转；
+             点上方旋钮抽歌，点屏幕复制歌名，文字投在 CanvasTexture 上。 -->
+        <section class="reel reveal" id="reel" style="--i:1" aria-label="随机抽一首歌">
+          <div class="tv" id="tv">
+            <canvas class="tv__canvas" id="tvCanvas" aria-label="可拖拽旋转的复古电视"></canvas>
+            <button class="sr-only" id="reelBtn" type="button" aria-label="摇一首，随机选歌">摇</button>
+            <div class="tv__screen" id="reelWindow" aria-hidden="true">
+              <div class="reel__track" id="reelTrack"></div>
+            </div>
+          </div>
+          <p class="sr-only" id="reelLive" aria-live="polite"></p>
+        </section>
       </header>
 
       <section class="board" id="songs" data-rail>
@@ -165,26 +186,6 @@
             </div>
           </div>
         </div>
-
-        <!-- 命运滚轮：机身本身就是控件，按面板上那颗大按钮随机，
-             停下后点屏幕复制歌名。不额外放题头和按钮栏。 -->
-        <section class="reel reveal" id="reel" style="--i:1" aria-label="随机抽一首歌">
-          <div class="tv">
-            <div class="tv__case">
-              <div class="tv__screen" id="reelWindow" title="停下后点这里复制歌名">
-                <div class="reel__track" id="reelTrack" aria-hidden="true"></div>
-                <span class="tv__scan" aria-hidden="true"></span>
-                <span class="tv__glass" aria-hidden="true"></span>
-              </div>
-              <div class="tv__panel">
-                <button class="tv__btn" id="reelBtn" type="button" aria-label="摇一首，随机选歌">摇</button>
-                <span class="tv__led" aria-hidden="true"></span>
-              </div>
-            </div>
-            <span class="tv__feet" aria-hidden="true"><i></i><i></i></span>
-          </div>
-          <p class="sr-only" id="reelLive" aria-live="polite"></p>
-        </section>
 
         <div class="list" id="list" aria-live="polite"></div>
 
@@ -375,8 +376,9 @@
     <img src="assets/memes/gan-ma.png" alt="">
   </button>
 
-  <script src="data/pinyin.js"></script>
-  <script src="data/streamer.js"></script>
-  <script src="app.js"></script>
+  <script src="data/pinyin.js?v=20261216j"></script>
+  <script src="data/streamer.js?v=20261216j"></script>
+  <script src="app.js?v=20261216j"></script>
+  <script type="module" src="tv3d.js?v=20261216j"></script>
 </body>
 </html>

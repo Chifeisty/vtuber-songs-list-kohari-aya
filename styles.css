@@ -911,6 +911,10 @@ kbd {
   max-width: 1100px;
   margin: 0 auto;
   padding: clamp(52px, 7vw, 100px) clamp(20px, 5vw, 32px) clamp(26px, 4vw, 42px);
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  align-items: center;
+  gap: clamp(20px, 4vw, 56px);
 }
 
 .songhero__inner {
@@ -1273,63 +1277,83 @@ kbd {
 }
 
 /* ---------- 命运滚轮 · 复古 CRT 电视 ----------
-   机身正对镜头，靠右侧挤出面 + 投影表达厚度；屏幕用中心行放大 +
-   径向高光 + 暗角装成凸透镜。字用 12px 像素字体子集。
-   滚轮逻辑没动：窗口里固定 7 槽，rAF 每帧只改一个 translateY，
-   歌单涨到 500 首这一块也只做常数次更新。 */
-/* 字体只收了当前歌名/歌手/备注用到的 213 个字（7.4KB）。
-   往 streamer.js 加新歌后，新字会掉回系统字体——那时按同样字符表
-   重做一次子集即可，别把 780KB 的全量包搬上 Pages。 */
+   严格按参考图复刻：亮红色圆角机壳、黑色前面板、银色细边条约奶白屏幕；
+   机顶红色半球基座伸出两根黑色兔耳天线，面板右侧上下两颗无字旋钮，
+   中间一条白色指示窗，下方黑色扬声器栅格，底部两只红色梯形机脚。
+   屏幕上不放图里没有的字、扫描线或反光。 */
+/* Fusion Pixel 12px 子集（12.9KB / 346 字）：和 Ark Pixel 共用大部分字形，
+   但补齐了“梁 / 热 / 聪”等 Ark 子集漏掉的字，现站内歌名歌手不会掉回系统字体。
+   往 streamer.js 加新歌后，新字仍可能缺席——那时按同样字符表重做一次子集，
+   别把 960KB 的全量包搬上 Pages。 */
 @font-face {
-  font-family: "Ark Pixel";
-  src: url("assets/fonts/ark-pixel-subset.woff2") format("woff2");
+  font-family: "Fusion Pixel";
+  src: url("assets/fonts/fusion-pixel-subset.woff2") format("woff2");
   font-display: swap;
 }
 
 .reel {
   --reel-h: 42px;
+  position: relative;
   display: flex;
   justify-content: center;
-  margin: 4px 0 26px;
+  /* 天线在机顶，留白免得戳到首屏上沿 */
+  margin: 0;
+  padding: 74px 0 0;
 }
 
 /* 机壳。--tv-* 是这台电视自己的材质色，四套皮肤各自换掉 */
 .tv {
-  --tv-a: #f5ecd7;
-  --tv-b: #ddcfb0;
-  --tv-c: #ab9e80;
-  --tv-side: #8d7f66;
-  --tv-line: rgba(70, 54, 34, 0.24);
-  --tv-screen-a: #16291f;
-  --tv-screen-b: #08130e;
-  --tv-phosphor: #b9ffcf;
+  --tv-a: #fa4a2b;
+  --tv-b: #e5361c;
+  --tv-c: #b52410;
+  --tv-side: #8c190b;
+  --tv-line: rgba(105, 20, 6, 0.4);
+  --tv-face: #0d0d0d;
+  --tv-face-edge: #2b2b2b;
+  --tv-trim: #d2d5d4;
+  --tv-screen-a: #f4f2ed;
+  --tv-screen-b: #e2e0da;
+  --tv-phosphor: #26332c;
   position: relative;
-  width: 272px;
-  height: 236px;
+  width: 390px;
+  height: 325px;
+  z-index: 1;
 }
 
 .tv__case {
   position: absolute;
   inset: 0;
+  z-index: 1;
   display: flex;
   gap: 6px;
-  padding: 14px 14px 20px 14px;
+  padding: 11px 11px 15px;
   border: 1px solid var(--tv-line);
-  border-radius: 18px 18px 14px 14px;
-  background: linear-gradient(158deg, var(--tv-a) 0%, var(--tv-b) 58%, var(--tv-c) 100%);
+  border-radius: 19px 19px 15px 15px;
+  background: linear-gradient(160deg, var(--tv-a) 0%, var(--tv-b) 55%, var(--tv-c) 100%);
   box-shadow:
-    inset 0 2px 0 rgba(255, 255, 255, 0.8),
-    inset 0 -5px 10px rgba(70, 54, 34, 0.22),
-    7px 8px 0 -1px var(--tv-side),
-    12px 16px 24px rgba(var(--shadow-rgb), 0.18);
+    inset 0 2px 1px rgba(255, 255, 255, 0.42),
+    inset 0 -5px 10px rgba(100, 10, 0, 0.26),
+    7px 9px 0 -1px var(--tv-side),
+    14px 18px 26px rgba(var(--shadow-rgb), 0.22);
 }
 
-/* 右侧挤出面：正视角下的一条深色边，给平视的机身一点厚度 */
+/* 黑色前面板：屏幕和旋钮都嵌在里面 */
+.tv__case::before {
+  content: "";
+  position: absolute;
+  inset: 11px 11px 14px;
+  z-index: 0;
+  border-radius: 11px;
+  background: linear-gradient(165deg, var(--tv-face-edge), var(--tv-face) 26%, #070707);
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.7);
+}
+
+/* 右侧挤出面：正视角下的一条深红边，给平视的机身一点厚度 */
 .tv__case::after {
   content: "";
   position: absolute;
-  top: 10px;
-  bottom: 14px;
+  top: 12px;
+  bottom: 16px;
   right: -8px;
   width: 9px;
   border-radius: 0 8px 8px 0;
@@ -1338,93 +1362,105 @@ kbd {
   background: linear-gradient(90deg, var(--tv-c), var(--tv-side));
 }
 
-.tv__screen {
-  position: relative;
-  flex: 1 1 auto;
-  min-width: 0;
-  height: 100%;
-  overflow: hidden;
-  cursor: default;
-  border-radius: 14% / 10%;
-  background: radial-gradient(ellipse 118% 100% at 50% 48%, var(--tv-screen-a) 0%, var(--tv-screen-b) 78%);
-  box-shadow:
-    inset 0 0 0 3px rgba(38, 36, 30, 0.92),
-    inset 0 0 22px 9px rgba(0, 0, 0, 0.8),
-    0 0 0 3px #b9ac90,
-    0 0 0 5px rgba(60, 46, 28, 0.32),
-    0 0 22px rgba(var(--accent-rgb), 0.26);
-}
-
-/* CH 字样压在玻璃层下面，纯装饰，不参与点击 */
-.tv__screen::after {
-  content: "CH 07";
+/* 兔耳天线：红色半球基座偏左，两根细黑杆末端各带一颗小球 */
+.tv__antenna {
   position: absolute;
-  right: 9px;
-  top: 7px;
-  z-index: 1;
-  font: 10px "Ark Pixel", var(--font-mono);
-  color: rgba(185, 255, 207, 0.3);
-  pointer-events: none;
+  left: 44%;
+  top: -70px;
+  z-index: 0;
+  width: 0;
+  height: 70px;
 }
 
-.reel.is-done .tv__screen { cursor: pointer; }
+.tv__antenna::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -12px;
+  width: 54px;
+  height: 26px;
+  transform: translateX(-50%);
+  border-radius: 50% 50% 0 0 / 90% 90% 0 0;
+  background: linear-gradient(180deg, var(--tv-a), var(--tv-b) 55%, var(--tv-c));
+}
 
-.tv__scan,
-.tv__glass {
+.tv__antenna i {
+  position: absolute;
+  left: -1px;
+  bottom: 3px;
+  width: 2px;
+  height: 74px;
+  border-radius: 2px;
+  background: #141414;
+  transform-origin: 50% 100%;
+}
+
+.tv__antenna i:first-child { transform: rotate(-34deg); }
+.tv__antenna i:last-child { transform: rotate(40deg); }
+
+.tv__antenna i::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -4px;
+  width: 9px;
+  height: 9px;
+  margin-left: -4.5px;
+  border-radius: 50%;
+  background: #111;
+}
+
+.tv__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+
+.tv__canvas:active { cursor: grabbing; }
+
+/* 2D 轨道仍留在 DOM 里供原抽歌逻辑读写，画面由 three.js 的 CanvasTexture 投影 */
+.tv__screen {
   position: absolute;
   inset: 0;
-  z-index: 3;
-  border-radius: inherit;
+  visibility: hidden;
   pointer-events: none;
-}
-
-.tv__scan {
-  background: repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0.2) 0 1px, transparent 1px 3px);
-  opacity: 0.6;
-}
-
-/* 凸透镜：中心透明、四周压暗，配合中心行放大做出鼓起来的错觉 */
-.tv__glass {
-  background:
-    radial-gradient(ellipse 50% 36% at 28% 10%, rgba(255, 255, 255, 0.32), transparent 68%),
-    radial-gradient(ellipse 92% 84% at 50% 48%, transparent 38%, rgba(0, 0, 0, 0.68) 100%),
-    radial-gradient(ellipse 130% 60% at 50% 116%, rgba(var(--accent-rgb), 0.16), transparent 70%);
 }
 
 .tv__panel {
-  flex: 0 0 48px;
+  position: relative;
+  z-index: 1;
+  flex: 0 0 46px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 14px;
-  padding: 4px 0 8px;
+  gap: 7px;
+  padding: 2px 0 6px;
+}
+
+/* 两颗旋钮：上面那颗是按钮，下面那颗纯装饰，表面都没有字 */
+.tv__btn,
+.tv__knob {
+  width: 38px;
+  height: 38px;
+  flex: none;
+  border: 2px solid #d2d5d5;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 30%, #4c4c4c, #232323 58%, #0b0b0b 100%);
+  box-shadow:
+    0 2px 5px rgba(0, 0, 0, 0.65),
+    inset 0 0 0 2px rgba(255, 255, 255, 0.14),
+    inset 0 -4px 7px rgba(0, 0, 0, 0.55);
 }
 
 .tv__btn {
-  width: 50px;
-  height: 50px;
-  border: 2px solid rgba(255, 255, 255, 0.55);
-  border-radius: 50%;
-  background: var(--accent);
-  color: #fff;
-  font: 700 22px "Ark Pixel", var(--font-mono);
-  line-height: 1;
+  font-size: 0;
   cursor: pointer;
-  box-shadow:
-    0 6px 14px rgba(var(--accent-rgb), 0.42),
-    inset 0 -4px 8px rgba(0, 0, 0, 0.18),
-    inset 0 3px 6px rgba(255, 255, 255, 0.35);
-  transition: transform var(--dur-2) var(--ease), box-shadow var(--dur-2) var(--ease), opacity var(--dur-2) var(--ease);
 }
 
-.tv__btn:hover {
-  transform: scale(1.08);
-  box-shadow:
-    0 10px 22px rgba(var(--accent-rgb), 0.55),
-    inset 0 -4px 8px rgba(0, 0, 0, 0.18),
-    inset 0 3px 6px rgba(255, 255, 255, 0.4);
-}
+.tv__btn:hover { transform: scale(1.06); }
 
 .tv__btn:disabled {
   cursor: progress;
@@ -1432,32 +1468,44 @@ kbd {
   transform: none;
 }
 
+/* 两颗旋钮之间的白色指示窗 */
 .tv__led {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 9px var(--accent);
+  width: 18px;
+  height: 8px;
+  flex: none;
+  border-radius: 1px;
+  background: linear-gradient(#fff, #d9d9d9);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.32);
+}
+
+/* 面板下方的扬声器栅格 */
+.tv__speaker {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  margin-top: 3px;
+  border-radius: 2px;
+  background: repeating-linear-gradient(to bottom, #050505 0 1px, #2a2a2a 1px 3px);
 }
 
 .tv__feet {
   position: absolute;
-  left: 18px;
-  right: 24px;
-  bottom: -9px;
+  left: 40px;
+  right: 42px;
+  bottom: -10px;
   display: flex;
   justify-content: space-between;
 }
 
 .tv__feet i {
-  width: 26px;
-  height: 10px;
-  border-radius: 0 0 5px 5px;
+  width: 42px;
+  height: 12px;
+  clip-path: polygon(12% 0, 88% 0, 100% 100%, 0 100%);
   background: linear-gradient(var(--tv-c), var(--tv-side));
 }
 
 .reel__track {
-  will-change: transform, filter;
+  will-change: transform;
 }
 
 /* 凸透镜的主角：中心行真放大，上下两行缩小退远 */
@@ -1467,7 +1515,7 @@ kbd {
   justify-content: center;
   gap: 5px;
   height: var(--reel-h);
-  opacity: 0.18;
+  opacity: 0.34;
   transform: scale(0.72);
   transform-origin: center center;
 }
@@ -1482,21 +1530,21 @@ kbd {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font: 20px "Ark Pixel", var(--font-mono);
+  font: 20px "Fusion Pixel", var(--font-mono);
   color: var(--tv-phosphor);
-  text-shadow: 0 0 10px rgba(120, 255, 180, 0.22);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.5);
 }
 
 .reel__slot span {
   flex: none;
   white-space: nowrap;
-  font: 12px "Ark Pixel", var(--font-mono);
-  color: rgba(185, 255, 207, 0.66);
+  font: 12px "Fusion Pixel", var(--font-mono);
+  color: var(--tv-phosphor);
 }
 
 .reel__slot.is-center b {
-  color: #fff;
-  text-shadow: 0 0 16px rgba(160, 255, 205, 0.82);
+  color: #101713;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.55);
 }
 
 .reel__slot.is-center span {
@@ -1514,40 +1562,7 @@ kbd {
   100% { transform: scale(1.22); }
 }
 
-/* 四套皮肤只换材质与荧光粉色，机的结构不动。
-   :where() 把前缀特异性压成 0，别压过 .reel__slot 自己的规则 */
-:where(html[data-theme="night"]) .tv {
-  --tv-a: #4b4358;
-  --tv-b: #322c3f;
-  --tv-c: #221d2d;
-  --tv-side: #191522;
-  --tv-line: rgba(255, 255, 255, 0.12);
-  --tv-screen-a: #122b2a;
-  --tv-screen-b: #050f12;
-  --tv-phosphor: #9ce7dd;
-}
-
-:where(html[data-theme="rhine"]) .tv {
-  --tv-a: #d6e2e8;
-  --tv-b: #a9bfca;
-  --tv-c: #6f8997;
-  --tv-side: #536c79;
-  --tv-line: rgba(11, 52, 68, 0.3);
-  --tv-screen-a: #0c2833;
-  --tv-screen-b: #04121a;
-  --tv-phosphor: #8fe4ff;
-}
-
-:where(html[data-theme="p5"]) .tv {
-  --tv-a: #3a2029;
-  --tv-b: #21141d;
-  --tv-c: #120b12;
-  --tv-side: #0c070c;
-  --tv-line: rgba(255, 204, 60, 0.28);
-  --tv-screen-a: #2b260a;
-  --tv-screen-b: #100e04;
-  --tv-phosphor: #ffe566;
-}
+/* 电视在所有皮肤下都保持参考图的红色机身，不随主题变色 */
 
 /* 随机按钮做进机身面板（.tv__btn），不再单独放一排按钮栏 */
 
@@ -3148,7 +3163,11 @@ html[data-theme="p5"] .stage__poses {
   .hint--pointer { display: none; }
   .hint--touch { display: inline; }
 
-  .songhero { padding: clamp(42px, 12vw, 72px) 18px 28px; }
+  .songhero {
+    padding: clamp(42px, 12vw, 72px) 18px 28px;
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
   .songhero .hero__title { font-size: clamp(30px, 8vw, 48px); }
 
   .board { padding: 0 16px 64px; }
@@ -3158,13 +3177,14 @@ html[data-theme="p5"] .stage__poses {
     gap: 10px;
     margin-bottom: 16px;
   }
-  /* 机身本身就是控件，窄屏只缩小尺寸、不重排版 */
+  /* 窄屏回到单栏，电视排在文案下面 */
   .reel {
-    margin: 4px 0 18px;
+    margin: 0;
+    padding: 72px 0 4px;
   }
   .tv {
-    width: 256px;
-    height: 222px;
+    width: 300px;
+    height: 250px;
   }
 
   /* 父级已转纵向，这里的 flex-basis 会变成高度，必须清掉 */

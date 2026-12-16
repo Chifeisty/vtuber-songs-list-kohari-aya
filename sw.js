@@ -7,7 +7,7 @@
    缓存键统一去掉 query（线上调试常用 ?v=xxx），免得同一份文件存多份。
    改了样式/脚本/图片之后，记得把下面 VERSION 的尾缀换一个字母，否则
    老缓存不会失效。 */
-var VERSION = "vsl-20261209e";
+var VERSION = "vsl-20261216j";
 
 function key(path) {
   return new URL(path, self.registration.scope).href;
@@ -18,12 +18,13 @@ var SHELL = [
   key("./index.html"),
   key("./styles.css"),
   key("./app.js"),
+  key("./tv3d.js"),
   key("./data/streamer.js"),
   key("./data/pinyin.js"),
   key("./assets/portrait.webp"),
   key("./assets/favicon.png"),
   key("./assets/apple-touch-icon.png"),
-  key("./assets/fonts/ark-pixel-subset.woff2")
+  key("./assets/fonts/fusion-pixel-subset.woff2")
 ];
 
 self.addEventListener("install", function (event) {

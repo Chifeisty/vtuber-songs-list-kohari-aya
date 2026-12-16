@@ -869,10 +869,23 @@
   /* ---------- 命运滚轮 ----------
      老虎机式随机选歌：窗口里常驻 7 个槽位，rAF 只改 track 的小数位移；
      整格时才换文案，所以一帧的 DOM 操作数是常数，跟歌单长度无关。
-     缓动用三次 in-out——两头慢、中间快，收尾十几格会逐格"咔哒"停住。 */
+
+     运动模型参考业界转轮（pixi-reels 的 NORMAL 档：满速 30 槽/秒、加速 ~300ms、
+     末段渐进减速，高速段用运动模糊拖影）：
+       · 巡航速度固定 28 行/秒，不再随随机圈数变快变慢；
+       · 加速 300ms、减速 1400ms；速度对时间走 smoothstep（S 形），
+         位移是速度的积分，加减速接缝处速度连续，起点终点速度均为 0；
+       · 只有正向、不回拉、不过冲；整段由距离决定，最短 5.1 秒。 */
   var REEL_SLOTS = 7;               /* 必须是奇数，中间那格才是结果 */
   var REEL_CENTER = (REEL_SLOTS - 1) / 2;
-  var REEL_DURATION = 2600;
+  var REEL_SPEED = 28;              /* 行/秒（业界 NORMAL 为 30 槽/秒，上限 30） */
+  var REEL_ACCEL_MS = 300;
+  var REEL_DECEL_MS = 1400;
+  var REEL_MIN_MS = 5100;
+  var REEL_ACCEL_S = REEL_ACCEL_MS / 1000;
+  var REEL_DECEL_S = REEL_DECEL_MS / 1000;
+  /* 总时长 = 距离/速度 + (加速时长+减速时长)/2；反解出满足最短时长所需的最小距离 */
+  var REEL_MIN_DIST = Math.ceil(REEL_SPEED * (REEL_MIN_MS / 1000 - (REEL_ACCEL_S + REEL_DECEL_S) / 2));
   var reelEl = document.getElementById("reel");
   var reelTrack = document.getElementById("reelTrack");
   var reelWindow = document.getElementById("reelWindow");
@@ -891,6 +904,23 @@
   };
 
   function reelMod(n, len) { return ((n % len) + len) % len; }
+
+  var reelRandBuf = new Uint32Array(1);
+  /* 无偏均匀随机整数 [0, n)：优先 crypto.getRandomValues + 拒绝采样，避免取模偏差；
+     不支持时退回 Math.random。 */
+  function reelRandomInt(n) {
+    if (n <= 1) return 0;
+    if (window.crypto && window.crypto.getRandomValues) {
+      var limit = Math.floor(0x100000000 / n) * n;
+      var x;
+      do {
+        window.crypto.getRandomValues(reelRandBuf);
+        x = reelRandBuf[0];
+      } while (x >= limit);
+      return x % n;
+    }
+    return Math.floor(Math.random() * n);
+  }
 
   function buildReelSlots() {
     if (!reelTrack) return;
@@ -940,8 +970,30 @@
     }
   }
 
-  function easeInOutCubic(t) {
-    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  /* 速度对时间的 S 曲线：u=0 和 u=1 处斜率都是 0（加减速的接缝不突兀） */
+  function reelSmooth(u) {
+    u = Math.min(1, Math.max(0, u));
+    return u * u * (3 - 2 * u);
+  }
+
+  /* 给定经过秒数 elapsed 与总距离 dist（行），返回已滚过的行数（可为小数）。 */
+  function reelTravel(elapsed, dist) {
+    var v = REEL_SPEED, ta = REEL_ACCEL_S, td = REEL_DECEL_S;
+    var accelDist = v * ta * 0.5;
+    var decelDist = v * td * 0.5;
+    var cruiseDist = Math.max(0, dist - accelDist - decelDist);
+    var cruiseTime = cruiseDist / v;
+    if (elapsed <= 0) return 0;
+    if (elapsed >= ta + cruiseTime + td) return dist;
+    if (elapsed < ta) {
+      var u = elapsed / ta;
+      /* 速度 = v * smoothstep(u)；积分 = u^3 - u^4/2 */
+      return v * ta * (u * u * u - 0.5 * u * u * u * u);
+    }
+    if (elapsed < ta + cruiseTime) return accelDist + v * (elapsed - ta);
+    var q = (elapsed - ta - cruiseTime) / td;
+    /* 速度 = v * (1 - smoothstep(q))；积分 = q - q^3 + q^4/2 */
+    return accelDist + cruiseDist + v * td * (q - q * q * q + 0.5 * q * q * q * q);
   }
 
   function resetReel() {
@@ -955,7 +1007,7 @@
     if (reelEl) reelEl.classList.remove("is-done", "is-settled");
     if (reelBtn) { reelBtn.disabled = false; reelBtn.textContent = "摇"; }
     if (reelCopy) reelCopy.hidden = true;
-    if (reelTrack) reelTrack.style.filter = "";
+    if (reelTrack) reelTrack.dataset.speed = "0";
     reelDraw();
   }
 
@@ -965,7 +1017,7 @@
     reelState.raf = 0;
     var song = pool.length ? pool[reelMod(reelState.target, pool.length)].song : null;
     reelState.song = song;
-    if (reelTrack) reelTrack.style.filter = "";
+    if (reelTrack) reelTrack.dataset.speed = "0";
     if (reelEl) {
       reelEl.classList.add("is-done");
       /* 先撤再加，连抽两次也能重播落定那一下 */
@@ -986,12 +1038,21 @@
     if (reelState.spinning) return;
 
     var len = reelState.pool.length;
-    /* 从当前位置续着往前滚，不会先跳回第一首。大歌单少绕一圈，
-       免得 2.6 秒里每帧跨过十几格，看着只是一团糊。 */
+    /* 从当前位置续着往前滚。先等概率选最终落点（同曲不连抽），再反推整数格距离：
+       巡航速度保持恒定，总时长只随偏移在约 5.1~6.0 秒间变化。 */
     var from = reelState.pos;
-    var laps = len > 60 ? 1 : 2;
-    var extra = Math.floor(Math.random() * len);
-    reelState.target = Math.ceil(from) + laps * len + extra;
+    var ceilFrom = Math.ceil(from);
+    var baseIdx = reelMod(ceilFrom + REEL_MIN_DIST, len);
+    var prevIdx = len > 1 ? reelMod(Math.floor(from + 1e-9), len) : -1;
+    var pick;
+    if (len > 1) {
+      pick = reelRandomInt(len - 1);
+      if (pick >= prevIdx) pick += 1;
+    } else {
+      pick = 0;
+    }
+    var dist = REEL_MIN_DIST + reelMod(pick - baseIdx, len);
+    reelState.target = ceilFrom + dist;
     reelState.spinning = true;
     reelState.whole = -1;
     if (reelEl) reelEl.classList.remove("is-done", "is-settled");
@@ -1002,29 +1063,35 @@
     var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduce || idle) {
       reelState.pos = reelState.target;
+      if (reelTrack) reelTrack.dataset.speed = "0";
       reelDraw();
       settleReel();
       return;
     }
 
     var started = 0;
-    var lastPos = from;
+    var lastNow = 0;
     function tick(now) {
-      if (!started) started = now;
-      var t = Math.min((now - started) / REEL_DURATION, 1);
-      reelState.pos = from + (reelState.target - from) * easeInOutCubic(t);
+      if (!started) { started = now; lastNow = now; }
+      /* 每帧按当前 target 重算总时长：抽到一半改筛选时 target 会变，动画仍能连续落定 */
+      var travelDist = reelState.target - from;
+      var totalMs = (travelDist / REEL_SPEED + (REEL_ACCEL_S + REEL_DECEL_S) / 2) * 1000;
+      var elapsedMs = Math.min(now - started, totalMs);
+      var prevPos = reelState.pos;
+      reelState.pos = from + reelTravel(elapsedMs / 1000, travelDist);
       reelDraw();
-      /* 速度越快越糊；收尾几格自动清焦，正好是"咔哒"停住的观感 */
-      var speed = Math.abs(reelState.pos - lastPos);
-      lastPos = reelState.pos;
+      var dt = Math.max(1, now - lastNow);
+      lastNow = now;
       if (reelTrack) {
-        var blur = Math.min(2.6, Math.max(0, speed - 0.45) * 1.35);
-        reelTrack.style.filter = blur > 0.08 ? "blur(" + blur.toFixed(2) + "px)" : "";
+        var rowsPerSec = Math.abs(reelState.pos - prevPos) * 1000 / dt;
+        /* 供 3D 纹理做运动模糊拖影；末帧/静止归零，收尾自动清焦 */
+        reelTrack.dataset.speed = elapsedMs >= totalMs || rowsPerSec < 0.15 ? "0" : rowsPerSec.toFixed(1);
       }
-      if (t < 1) {
+      if (elapsedMs < totalMs) {
         reelState.raf = requestAnimationFrame(tick);
       } else {
         reelState.pos = reelState.target;
+        if (reelTrack) reelTrack.dataset.speed = "0";
         reelDraw();
         settleReel();
       }
@@ -1091,8 +1158,18 @@
     if (!samePool) {
       reelState.pool = visible.slice();
       if (reelState.spinning) {
-        /* 抽到一半改筛选：接着往前滚，落点重新对齐到新池子 */
-        reelState.target = Math.ceil(reelState.pos) + reelMod(reelState.target, Math.max(1, reelState.pool.length));
+        /* 抽到一半改筛选：在新池子里重新等概率抽一个落点（同样避免和当前中央曲目重复），
+           只把 target 往前对齐到同一余数，不打断正在播放的动画 */
+        var newLen = Math.max(1, reelState.pool.length);
+        var picked;
+        if (newLen > 1) {
+          var curIdx = reelMod(Math.floor(reelState.pos), newLen);
+          picked = reelRandomInt(newLen - 1);
+          if (picked >= curIdx) picked += 1;
+        } else {
+          picked = 0;
+        }
+        reelState.target += reelMod(picked - reelState.target, newLen);
         reelState.whole = -1;
         reelDraw();
       } else if (reelState.song || reelState.pos) {
