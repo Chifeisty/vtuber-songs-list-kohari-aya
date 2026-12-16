@@ -807,92 +807,177 @@
     );
   }
 
-  /* songIndex 是歌单里的原序号，筛选后不重排（第 8 首永远是 08，方便在歌回里对号）；
-     orderIndex 只用来算入场交错，跟着当前结果走 */
-  function makeRow(song, songIndex, orderIndex) {
-    var row = document.createElement("article");
-    row.className = "row reveal";
-    row.style.setProperty("--i", String(Math.min(orderIndex, 10)));
+  /* ---------- 唱片封套墙 ----------
+     每首歌一张程序生成封面的方形磁贴：封面由标题 + 歌手哈希出固定配色、图案和大字，
+     不需要外部封面图；信息层级照搬唱片封套 / Folia 海报墙：
+     顶部编号和标签、底部压暗层上的歌名与歌手、悬停轻微抬起和倾角、当前抽中曲目描边。 */
+  var TILE_PALETTES = [
+    ["#ff9db3", "#ffe0e8", "#5a1f35"],
+    ["#f7b267", "#fbe3b8", "#5a3412"],
+    ["#7bdff2", "#d6f6ff", "#0f4558"],
+    ["#8fd9b6", "#dcf8ea", "#124a38"],
+    ["#b8a7ff", "#e9e2ff", "#2c1c66"],
+    ["#ffd36e", "#fff2bf", "#5a3c00"],
+    ["#ff9b85", "#ffd8cf", "#5b2015"],
+    ["#8fb8e8", "#dbe9fb", "#163052"],
+    ["#72cdc4", "#d2f4f0", "#0e4744"],
+    ["#e6a4d0", "#f9def0", "#511d43"],
+    ["#b9cf6a", "#eff6c4", "#354100"],
+    ["#f08c8c", "#7a3652", "#fff7f0"]
+  ];
+  var tileSongMap = typeof WeakMap === "function" ? new WeakMap() : null;
+  var currentTile = null;
+  var tileTiltEnabled = false;
+  try {
+    tileTiltEnabled = !(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) &&
+      !!(window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches);
+  } catch (error) {
+    tileTiltEnabled = false;
+  }
 
+  function hashText(text) {
+    var h = 2166136261;
+    var source = String(text || "");
+    for (var i = 0; i < source.length; i++) {
+      h ^= source.charCodeAt(i);
+      h = Math.imul ? Math.imul(h, 16777619) : (h * 16777619) | 0;
+    }
+    return h >>> 0;
+  }
+
+  function tileGlyph(song) {
+    var title = String((song && song.title) || "").trim();
+    if (!title) return "♪";
+    var first = title.charAt(0);
+    if (/[\u3400-\u9fff]/.test(first)) {
+      /* 「一」「的」这种开头做大字像个横杠/小方块，换成第二个字更好认 */
+      if ((first === "一" || first === "的") && title.length > 1 && /[\u3400-\u9fff]/.test(title.charAt(1))) {
+        return title.charAt(1);
+      }
+      return first;
+    }
+    var words = title.split(/[^A-Za-z0-9]+/).filter(Boolean);
+    if (words.length > 1) return (words[0].charAt(0) + words[1].charAt(0)).toUpperCase();
+    return title.slice(0, 2).toUpperCase();
+  }
+
+  function makeTile(song, songIndex, orderIndex) {
+    var tile = document.createElement("button");
+    tile.type = "button";
+    tile.className = "tile reveal";
+    tile.style.setProperty("--i", String(Math.min(orderIndex, 10)));
+
+    var seed = hashText(song.title + "\u0001" + song.artist);
+    var palette = TILE_PALETTES[seed % TILE_PALETTES.length];
+    tile.style.setProperty("--cover-a", palette[0]);
+    tile.style.setProperty("--cover-b", palette[1]);
+    tile.style.setProperty("--cover-ink", palette[2]);
+    tile.dataset.pattern = String((seed >>> 8) % 4);
+    var glyphText = tileGlyph(song);
+    tile.setAttribute("aria-label", "复制 " + song.title + " — " + song.artist);
+    if (tileSongMap) tileSongMap.set(song, tile);
+
+    var art = document.createElement("span");
+    art.className = "tile__art";
+    art.setAttribute("aria-hidden", "true");
+    var glyph = document.createElement("span");
+    glyph.className = "tile__glyph" + (glyphText.length > 1 ? " tile__glyph--latin" : "");
+    glyph.textContent = glyphText;
+    art.appendChild(glyph);
+
+    var shade = document.createElement("span");
+    shade.className = "tile__shade";
+    shade.setAttribute("aria-hidden", "true");
+
+    var top = document.createElement("span");
+    top.className = "tile__top";
     var idx = document.createElement("span");
-    idx.className = "row__index";
+    idx.className = "tile__index";
     idx.textContent = String(songIndex + 1).padStart(2, "0");
+    top.appendChild(idx);
 
-    var main = document.createElement("div");
-    main.className = "row__main";
-    var title = document.createElement("span");
-    title.className = "row__title";
-    title.textContent = song.title;
-    var artist = document.createElement("span");
-    artist.className = "row__artist";
-    artist.textContent = song.artist;
-    main.appendChild(title);
-    main.appendChild(artist);
-
-    var meta = document.createElement("div");
-    meta.className = "row__meta";
-
-    // 语言徽章放右列：桌面宽屏下让每行左右都有落点，不会整片留白
+    var tags = document.createElement("span");
+    tags.className = "tile__tags";
     if (song.lang) {
       var lang = document.createElement("span");
-      lang.className = "row__lang";
+      lang.className = "tile__lang";
       lang.textContent = LANG_LABELS[song.lang] || song.lang;
-      meta.appendChild(lang);
+      tags.appendChild(lang);
     }
-
     if (song.version) {
-      var badge = document.createElement("span");
-      badge.className = "badge";
-      badge.textContent = song.version;
-      meta.appendChild(badge);
+      var version = document.createElement("span");
+      version.className = "tile__badge";
+      version.textContent = song.version;
+      tags.appendChild(version);
     }
-
     if (song.note) {
       var note = document.createElement("span");
-      note.className = "row__note";
+      note.className = "tile__note";
       note.textContent = song.note;
-      meta.appendChild(note);
+      tags.appendChild(note);
     }
+    top.appendChild(tags);
 
-    row.appendChild(idx);
-    row.appendChild(main);
-    row.appendChild(meta);
+    var body = document.createElement("span");
+    body.className = "tile__body";
+    var title = document.createElement("span");
+    title.className = "tile__title";
+    title.textContent = song.title;
+    var artist = document.createElement("span");
+    artist.className = "tile__artist";
+    artist.textContent = song.artist;
+    body.appendChild(title);
+    body.appendChild(artist);
 
-    var copy = document.createElement("button");
-    copy.className = "row__copy";
-    copy.type = "button";
-    copy.setAttribute("aria-label", "复制 " + song.title);
+    var copy = document.createElement("span");
+    copy.className = "tile__copy";
+    copy.setAttribute("aria-hidden", "true");
     copy.innerHTML =
-      '<svg class="row__copy-icon" viewBox="0 0 24 24" aria-hidden="true">' +
+      '<svg class="tile__copy-icon" viewBox="0 0 24 24">' +
       '<rect x="9" y="9" width="11" height="11" rx="2"/>' +
       '<path d="M15 5H6a2 2 0 0 0-2 2v9"/>' +
       "</svg>" +
-      '<svg class="row__done-icon" viewBox="0 0 24 24" aria-hidden="true">' +
+      '<svg class="tile__done-icon" viewBox="0 0 24 24">' +
       '<path d="m5 12.5 4.5 4.5L19 7"/>' +
       "</svg>";
+
+    tile.appendChild(art);
+    tile.appendChild(shade);
+    tile.appendChild(top);
+    tile.appendChild(body);
+    tile.appendChild(copy);
+
     var copiedTimer;
     function markCopied() {
-      row.classList.add("is-copied");
-      copy.setAttribute("aria-label", "已复制 " + song.title);
+      tile.classList.add("is-copied");
+      tile.setAttribute("aria-label", "已复制 " + song.title + " — " + song.artist);
       clearTimeout(copiedTimer);
       copiedTimer = setTimeout(function () {
-        row.classList.remove("is-copied");
-        copy.setAttribute("aria-label", "复制 " + song.title);
+        tile.classList.remove("is-copied");
+        tile.setAttribute("aria-label", "复制 " + song.title + " — " + song.artist);
       }, 1500);
     }
-    copy.addEventListener("click", function (event) {
-      event.stopPropagation();
-      copySong(song);
-      markCopied();
-    });
-    row.appendChild(copy);
-
-    row.addEventListener("click", function () {
+    tile.addEventListener("click", function () {
       copySong(song);
       markCopied();
     });
 
-    return row;
+    if (tileTiltEnabled) {
+      tile.addEventListener("pointermove", function (event) {
+        var rect = tile.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        var px = (event.clientX - rect.left) / rect.width - 0.5;
+        var py = (event.clientY - rect.top) / rect.height - 0.5;
+        tile.style.setProperty("--ry", (px * 7).toFixed(2) + "deg");
+        tile.style.setProperty("--rx", (-py * 7).toFixed(2) + "deg");
+      });
+      tile.addEventListener("pointerleave", function () {
+        tile.style.removeProperty("--rx");
+        tile.style.removeProperty("--ry");
+      });
+    }
+
+    return tile;
   }
 
   /* ---------- 搜索索引 ----------
@@ -922,7 +1007,7 @@
   /* 行节点一次建好，之后只重排。以前每次输入都 rebuild 25 行
      （每行还要解析两段 SVG 字符串），中文输入法连打会一路重排。 */
   INDEX.forEach(function (item, i) {
-    item.el = makeRow(item.song, i, i);
+    item.el = makeTile(item.song, i, i);
   });
 
   function hits(item, tokens) {
@@ -1074,6 +1159,10 @@
     reelState.song = null;
     reelState.pos = 0;
     reelState.whole = -1;
+    if (currentTile) {
+      currentTile.classList.remove("is-current");
+      currentTile = null;
+    }
     if (reelEl) reelEl.classList.remove("is-done", "is-settled");
     if (reelBtn) { reelBtn.disabled = false; reelBtn.textContent = "摇"; }
     if (reelCopy) reelCopy.hidden = true;
@@ -1088,6 +1177,9 @@
     var song = pool.length ? pool[reelMod(reelState.target, pool.length)].song : null;
     reelState.song = song;
     if (reelTrack) reelTrack.dataset.speed = "0";
+    if (currentTile) currentTile.classList.remove("is-current");
+    currentTile = (song && tileSongMap) ? tileSongMap.get(song) || null : null;
+    if (currentTile) currentTile.classList.add("is-current");
     if (reelEl) {
       reelEl.classList.add("is-done");
       /* 先撤再加，连抽两次也能重播落定那一下 */
@@ -1125,6 +1217,10 @@
     reelState.target = ceilFrom + dist;
     reelState.spinning = true;
     reelState.whole = -1;
+    if (currentTile) {
+      currentTile.classList.remove("is-current");
+      currentTile = null;
+    }
     if (reelEl) reelEl.classList.remove("is-done", "is-settled");
     if (reelCopy) reelCopy.hidden = true;
     if (reelBtn) { reelBtn.disabled = true; reelBtn.textContent = "…"; }
