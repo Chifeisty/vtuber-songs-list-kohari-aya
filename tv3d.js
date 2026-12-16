@@ -617,8 +617,56 @@ function init() {
   controls.update();
 
   // 把原 2D 轨道的文字画到 CanvasTexture 上
+  const reelEl = document.getElementById('reel');
   const track = document.getElementById('reelTrack');
   const reelWindow = document.getElementById('reelWindow');
+
+  /* 中心行超长文案的跑马灯状态：只在落定静止且 A 方案字号阶梯仍放不下时启动 */
+  const MARQUEE_SPEED = 75;        // 纹理像素/秒（约 18 CSS px/秒，滚动字幕可读又不拖沓）
+  const MARQUEE_HOLD_START = 650;  // 开头停顿
+  const MARQUEE_HOLD_END = 800;    // 结尾停顿
+  const marquee = {
+    key: '',
+    active: false,
+    overflow: 0,
+    offset: 0,
+    phase: 'holdStart',
+    phaseStart: 0,
+    lastDraw: 0
+  };
+
+  function advanceMarquee(key, overflow, now) {
+    if (marquee.key !== key) {
+      marquee.key = key;
+      marquee.overflow = overflow;
+      marquee.offset = 0;
+      marquee.phase = 'holdStart';
+      marquee.phaseStart = now;
+    }
+    marquee.overflow = overflow;
+    let guard = 0;
+    while (guard++ < 8) {
+      const dur = marquee.phase === 'scrollLeft' || marquee.phase === 'scrollRight'
+        ? (overflow / MARQUEE_SPEED) * 1000
+        : (marquee.phase === 'holdStart' ? MARQUEE_HOLD_START : MARQUEE_HOLD_END);
+      const dt = now - marquee.phaseStart;
+      if (dt < dur) {
+        if (marquee.phase === 'holdStart') marquee.offset = 0;
+        else if (marquee.phase === 'scrollLeft') marquee.offset = Math.min(overflow, (dt / 1000) * MARQUEE_SPEED);
+        else if (marquee.phase === 'holdEnd') marquee.offset = overflow;
+        else marquee.offset = Math.max(0, overflow - (dt / 1000) * MARQUEE_SPEED);
+        break;
+      }
+      marquee.phaseStart += dur;
+      if (marquee.phase === 'holdStart') marquee.phase = 'scrollLeft';
+      else if (marquee.phase === 'scrollLeft') marquee.phase = 'holdEnd';
+      else if (marquee.phase === 'holdEnd') marquee.phase = 'scrollRight';
+      else marquee.phase = 'holdStart';
+    }
+    marquee.active = true;
+    marquee.lastDraw = now;
+    return Math.round(marquee.offset);
+  }
 
   const noiseCanvas = document.createElement('canvas');
   noiseCanvas.width = noiseCanvas.height = 180;
@@ -630,7 +678,8 @@ function init() {
   }
   const noisePattern = ctx.createPattern(noiseCanvas, 'repeat');
 
-  function drawScreen() {
+  function drawScreen(now) {
+    if (now === undefined) now = performance.now();
     const w = texCanvas.width, h = texCanvas.height;
     const bx = SCREEN_BORDER, by = SCREEN_BORDER;
     const bw = w - SCREEN_BORDER * 2, bh = h - SCREEN_BORDER * 2;
@@ -664,18 +713,22 @@ function init() {
       const rowTexH = pitch * scale;
       const mid = by + bh / 2;
       const maxW = bw * 0.95;
+      const contentLeft = bx + (bw - maxW) / 2;
       const FONT = '"Fusion Pixel", "Microsoft YaHei", monospace';
       /* 高速滚动时的速度模糊：按 0.5 帧快门把一行文字沿纵向做多次均匀采样，近似真实转轮的拖影。
          app.js 每帧把当前速度（行/秒）写进 track.dataset.speed，静止时就是 0。 */
       const speedRows = parseFloat(track.dataset.speed || '0') || 0;
+      const settled = !!(reelEl && reelEl.classList.contains('is-done') && speedRows < 0.05);
       const blurTex = Math.min(rowTexH * 0.55, (speedRows / 60) * rowTexH * 0.5);
       const blurTaps = blurTex < 2.5 ? 1 : Math.min(11, Math.max(3, Math.round(blurTex / 6)));
-      const artistSize = (titleFs) => Math.max(72, Math.round((titleFs * 0.70) / 12) * 12);
+      const artistSize = (titleFs) => Math.max(60, Math.round((titleFs * 0.70) / 12) * 12);
       const measure = (str, fs) => {
         if (!str) return 0;
         ctx.font = fs + 'px ' + FONT;
         return ctx.measureText(str).width;
       };
+      const dotWidth = (fs) => Math.max(4, Math.round(fs / 12)) * 5;
+      let marqueeSeen = false;
       for (let i = 0; i < slots.length; i++) {
         const slot = slots[i];
         const rowCenter = (i + 0.5) * pitch + ty;
@@ -686,51 +739,104 @@ function init() {
         const title = (slot.querySelector('b')?.textContent || '').trim() || '—';
         const artistEl = slot.querySelector('span');
         const artist = artistEl && !artistEl.hidden ? (artistEl.textContent || '').trim() : '';
-        /* 歌名和歌手拆开画：歌名保持原有字号（两侧 108、中心 132 起按 12px 步长缩到 108），
-           歌手缩到歌名的 70% 左右（同样落在 12px 网格上），主次一眼分得清。 */
+
+        /* A：多级字号自适应。歌名每档 12px（像素网格整数倍），歌手按 70% 跟随；
+           中心 132→84，两侧 108→84；放到最小档仍略超时，再单独缩歌手并收紧间距。 */
         let titleText = title;
         let artistText = artist;
-        let titleFs = isCenter ? 132 : 108;
+        let titleSuffixW = 0;
+        let artistSuffixW = 0;
+        const titleLadder = isCenter ? [132, 120, 108, 96, 84] : [108, 96, 84];
+        let titleFs = titleLadder[0];
         let artistFs = artistSize(titleFs);
         let gap = Math.round(titleFs * 0.45);
-        const layout = () => {
-          artistFs = artistSize(titleFs);
-          gap = Math.round(titleFs * 0.45);
-          const tw = measure(titleText, titleFs);
-          const aw = artistText ? measure(artistText, artistFs) : 0;
-          return { tw: tw, aw: aw, total: tw + (artistText ? gap + aw : 0) };
+        let titleW = 0, artistW = 0, totalW = 0;
+        const applyLayout = (tfs, afs, gr) => {
+          titleFs = tfs; artistFs = afs; gap = gr;
+          titleW = measure(titleText, tfs);
+          artistW = artistText ? measure(artistText, afs) : 0;
+          totalW = titleW + (artistText ? gap + artistW : 0);
+          return totalW <= maxW;
         };
-        let lay = layout();
-        if (isCenter) {
-          while (titleFs > 108 && lay.total > maxW) {
-            titleFs -= 12;
-            lay = layout();
+        let fitted = false;
+        for (let k = 0; k < titleLadder.length && !fitted; k++) {
+          const tfs = titleLadder[k];
+          if (applyLayout(tfs, artistSize(tfs), Math.round(tfs * 0.45))) fitted = true;
+        }
+        if (!fitted) {
+          const tfs = titleLadder[titleLadder.length - 1];
+          const maxA = artistSize(tfs);
+          for (let afs = maxA; afs >= 48 && !fitted; afs -= 12) {
+            for (let gi = 0; gi < 2 && !fitted; gi++) {
+              const gr = Math.round(tfs * (gi === 0 ? 0.45 : 0.30));
+              if (applyLayout(tfs, afs, gr)) fitted = true;
+            }
           }
         }
-        /* 极端长文案：先省歌手，再省歌名，尽量保住主标题 */
-        if (lay.total > maxW && artistText) {
-          const avail = maxW - lay.tw - gap;
-          if (avail > measure('…', artistFs)) {
-            while (artistText.length > 1 && measure(artistText + '…', artistFs) > avail) artistText = artistText.slice(0, -1);
-            artistText += '…';
-          } else {
+        let overflowW = 0;
+        if (fitted) {
+          overflowW = 0;
+        } else if (isCenter) {
+          /* C：中心行保留完整文案，落定静止后交给跑马灯；
+             这里把最小档、缩歌手/间距后的完整宽度留作滚动距离。 */
+          overflowW = Math.max(0, totalW - maxW);
+        } else {
+          /* 两侧行兜底：先省略歌手，再省略歌名；省略号改成紧凑的像素三点 */
+          if (artistText) {
+            const avail = maxW - titleW - gap;
+            const awEll = dotWidth(artistFs);
+            let at = artistText;
+            while (at.length > 1 && measure(at, artistFs) + awEll > avail) at = at.slice(0, -1);
+            if (measure(artistText.slice(0, 1), artistFs) + awEll <= avail) {
+              artistText = at;
+              artistSuffixW = awEll;
+              artistW = measure(at, artistFs) + awEll;
+              totalW = titleW + gap + artistW;
+            } else {
+              artistText = '';
+              artistW = 0;
+              artistSuffixW = 0;
+              totalW = titleW;
+            }
+          }
+          if (totalW > maxW) {
             artistText = '';
+            artistW = 0;
+            artistSuffixW = 0;
+            const twEll = dotWidth(titleFs);
+            if (titleW > maxW) {
+              let tt = titleText;
+              while (tt.length > 1 && measure(tt, titleFs) + twEll > maxW) tt = tt.slice(0, -1);
+              titleText = tt;
+              titleSuffixW = twEll;
+              titleW = measure(tt, titleFs) + twEll;
+            }
+            totalW = titleW;
           }
-          lay = layout();
         }
-        if (lay.total > maxW) {
-          const avail = maxW - (artistText ? gap + lay.aw : 0);
-          while (titleText.length > 1 && measure(titleText + '…', titleFs) > avail) titleText = titleText.slice(0, -1);
-          titleText += '…';
-          lay = layout();
+
+        let startX;
+        if (isCenter && !fitted) {
+          if (settled && overflowW > 1) {
+            const mKey = title + '\u0001' + artist + '|' + titleFs + '|' + artistFs + '|' + Math.round(overflowW);
+            const travel = Math.ceil(overflowW) + 12;
+            const shift = advanceMarquee(mKey, travel, now);
+            marqueeSeen = true;
+            startX = Math.round(contentLeft - shift);
+          } else {
+            startX = Math.round(contentLeft);
+          }
+        } else if (totalW > maxW) {
+          startX = Math.round(contentLeft);
+        } else {
+          startX = Math.round(w / 2 - totalW / 2);
         }
 
         ctx.save();
         ctx.textAlign = 'left';
         ctx.textBaseline = 'alphabetic';
-        const startX = Math.round(w / 2 - lay.total / 2);
         const titleX = startX;
-        const artistX = Math.round(startX + lay.tw + gap);
+        const artistX = Math.round(startX + titleW + gap);
         const inkY = (str, fs) => {
           ctx.font = fs + 'px ' + FONT;
           const tm = ctx.measureText(str);
@@ -776,12 +882,41 @@ function init() {
           ctx.restore();
         };
 
+        /* 紧凑像素省略号：三个像素方块，比全角“…”省一半宽度 */
+        const paintDots = (x, y, fs, color, alpha) => {
+          const dot = Math.max(4, Math.round(fs / 12));
+          const top = Math.round(y - fs * 0.34 - dot / 2);
+          ctx.save();
+          ctx.fillStyle = color;
+          if (blurTaps === 1) {
+            ctx.globalAlpha = alpha;
+            for (let d = 0; d < 3; d++) ctx.fillRect(x + d * dot * 2, top, dot, dot);
+          } else {
+            ctx.globalAlpha = alpha / blurTaps;
+            for (let k = 0; k < blurTaps; k++) {
+              const off = ((k + 0.5) / blurTaps - 0.5) * blurTex;
+              for (let d = 0; d < 3; d++) ctx.fillRect(x + d * dot * 2, Math.round(top + off), dot, dot);
+            }
+          }
+          ctx.restore();
+        };
+
         // 中心行歌名保持最深，歌手稍浅；两侧行整体退后
-        paint(titleText, titleX, titleY, titleFs, isCenter ? '#0c1510' : '#26332c', isCenter ? 1 : 0.5, isCenter, isCenter ? 7 : 4);
+        const titleColor = isCenter ? '#0c1510' : '#26332c';
+        const titleAlpha = isCenter ? 1 : 0.5;
+        paint(titleText, titleX, titleY, titleFs, titleColor, titleAlpha, isCenter, isCenter ? 7 : 4);
+        if (titleSuffixW) paintDots(titleX + measure(titleText, titleFs), titleY, titleFs, titleColor, titleAlpha);
         if (artistText) {
-          paint(artistText, artistX, artistY, artistFs, isCenter ? '#20352b' : '#26332c', isCenter ? 0.92 : 0.42, false, isCenter ? 5 : 3);
+          const artistColor = isCenter ? '#20352b' : '#26332c';
+          const artistAlpha = isCenter ? 0.92 : 0.42;
+          paint(artistText, artistX, artistY, artistFs, artistColor, artistAlpha, false, isCenter ? 5 : 3);
+          if (artistSuffixW) paintDots(artistX + measure(artistText, artistFs), artistY, artistFs, artistColor, artistAlpha);
         }
         ctx.restore();
+      }
+      if (!marqueeSeen) {
+        marquee.active = false;
+        marquee.key = '';
       }
     }
 
@@ -838,9 +973,20 @@ function init() {
   function loop() {
     requestAnimationFrame(loop);
     if (document.hidden) return;
-    /* transform 或滚动速度变化都要重画：停下时速度归零，最后一帧自动清焦 */
-    const key = track ? track.style.transform + '|' + (track.dataset.speed || '0') : '';
-    if (key !== lastKey) { lastKey = key; drawScreen(); }
+    const now = performance.now();
+    /* transform / 速度 / 落定状态任一变化都要重画；停下时速度归零，最后一帧自动清焦 */
+    const settledFlag = reelEl && reelEl.classList.contains('is-done') ? '1' : '0';
+    const key = track
+      ? track.style.transform + '|' + (track.dataset.speed || '0') + '|' + settledFlag
+      : '';
+    if (key !== lastKey) {
+      lastKey = key;
+      marquee.key = '';
+      drawScreen(now);
+    } else if (marquee.active && settledFlag === '1' && now - marquee.lastDraw >= 30) {
+      /* 跑马灯只在中心行超长且已落定时运行，约 30fps 重绘纹理 */
+      drawScreen(now);
+    }
     controls.update();
     renderer.render(scene, camera);
   }
