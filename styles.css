@@ -1610,12 +1610,14 @@ kbd {
 /* ==========================================================================
    歌单页 · Folia Bravais 海报墙
    --------------------------------------------------------------------------
-   整页共用同一张墙：主题底色 + 两团固定光晕 + 印刷颗粒铺在 body 上，标题、搜索、
-   筛选和海报之间没有色块分界。海报按 12 列（手机 6 列）单位格拼成大小不一的满版
-   封面：6×4、4×4、3×4、3×2、2×2……8px 缝隙、方角、无阴影。
-   日光主题压白底渐隐 + 深墨字，暗夜主题压黑底渐隐 + 浅色字，对应 Folia 的 daylight / dark。 */
+   上半页是主题正常底色（标题、搜索、筛选）；往下经过一段渐暗的过渡区进入
+   暗色展厅背景，海报墙就铺在这张暗底上，底部再渐隐回正常底色，避免出现
+   亮度分界线。海报按 12 列（手机 6 列）单位格拼成大小不一的满版封面：
+   6×4、4×4、3×4、3×2、2×2……8px 缝隙、方角、无阴影。
+   日光主题压白底渐隐 + 深墨字，暗夜主题压黑底渐隐 + 浅色字。 */
 html[data-page="songs"] {
   --wall-bg: #f3ecef;
+  --wall-dark-bg: #130e18;
   --wall-ink: #1c1917;
   --wall-shade-rgb: 255 255 255;
   --wall-poster-bg: #e8dfe5;
@@ -1626,11 +1628,12 @@ html[data-page="songs"] {
   /* 非悬停海报上的一层暗色薄纱：整体亮度压低，hover / 当前曲目时揭开并提亮 */
   --wall-tint-base: #1b1422;
   --wall-tint-opacity: 0.26;
-  --wall-vignette: rgba(24, 14, 28, 0.18);
+  --wall-vignette: rgba(0, 0, 0, 0.34);
 }
 
 html[data-theme="night"][data-page="songs"] {
   --wall-bg: #0d0912;
+  --wall-dark-bg: #09060e;
   --wall-ink: #f8eef4;
   --wall-shade-rgb: 0 0 0;
   --wall-poster-bg: #241b2e;
@@ -1640,11 +1643,12 @@ html[data-theme="night"][data-page="songs"] {
   --wall-grain: 0.13;
   --wall-tint-base: #0d0912;
   --wall-tint-opacity: 0.5;
-  --wall-vignette: rgba(0, 0, 0, 0.42);
+  --wall-vignette: rgba(0, 0, 0, 0.44);
 }
 
 html[data-theme="rhine"][data-page="songs"] {
   --wall-bg: #e8eff3;
+  --wall-dark-bg: #0a151c;
   --wall-ink: #0c1a22;
   --wall-shade-rgb: 255 255 255;
   --wall-poster-bg: #d7e3ea;
@@ -1654,11 +1658,12 @@ html[data-theme="rhine"][data-page="songs"] {
   --wall-grain: 0.07;
   --wall-tint-base: #0c1a22;
   --wall-tint-opacity: 0.22;
-  --wall-vignette: rgba(8, 30, 42, 0.16);
+  --wall-vignette: rgba(0, 0, 0, 0.3);
 }
 
 html[data-theme="p5"][data-page="songs"] {
   --wall-bg: #08080a;
+  --wall-dark-bg: #07070a;
   --wall-ink: #f7f3ec;
   --wall-shade-rgb: 0 0 0;
   --wall-poster-bg: #1b171c;
@@ -1668,7 +1673,7 @@ html[data-theme="p5"][data-page="songs"] {
   --wall-grain: 0.12;
   --wall-tint-base: #08080a;
   --wall-tint-opacity: 0.5;
-  --wall-vignette: rgba(0, 0, 0, 0.42);
+  --wall-vignette: rgba(0, 0, 0, 0.44);
 }
 
 /* 整页墙面：底色 + 固定在视口上的两团主题色光晕（和 Folia 墙面同一手法） */
@@ -1699,11 +1704,61 @@ html[data-page="songs"] body::before {
   color: var(--wall-ink);
 }
 
+/* 过渡区：从页面正常底色渐入暗色展厅（顶部透明处露出页面原底色与光晕），
+   底部再反向渐隐回正常底色，文字区和海报墙之间不再有硬分界 */
+.wall-fade {
+  position: relative;
+  z-index: 1;
+  height: clamp(120px, 15vw, 200px);
+  pointer-events: none;
+}
+
+.wall-fade--in {
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    color-mix(in srgb, var(--wall-dark-bg) 20%, transparent) 26%,
+    color-mix(in srgb, var(--wall-dark-bg) 58%, transparent) 58%,
+    color-mix(in srgb, var(--wall-dark-bg) 86%, transparent) 82%,
+    var(--wall-dark-bg) 100%
+  );
+}
+
+.wall-fade--out {
+  height: clamp(72px, 8vw, 120px);
+  background: linear-gradient(
+    180deg,
+    var(--wall-dark-bg) 0%,
+    color-mix(in srgb, var(--wall-dark-bg) 58%, transparent) 40%,
+    color-mix(in srgb, var(--wall-dark-bg) 18%, transparent) 74%,
+    transparent 100%
+  );
+}
+
+/* 暗色展厅：海报墙自己的暗底 + 随视口固定的两团主题色光晕。
+   光晕层上下用 mask 收掉，保证与上下过渡区的纯底色无缝相接。 */
 .wall {
   position: relative;
   z-index: 1;
-  margin: 0 0 clamp(36px, 5vw, 64px);
-  padding: 0 clamp(12px, 2vw, 28px) clamp(20px, 2.6vw, 36px);
+  margin: 0;
+  padding: clamp(24px, 3vw, 40px) clamp(12px, 2vw, 28px) clamp(28px, 3.6vw, 46px);
+  background-color: var(--wall-dark-bg);
+}
+
+.wall::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(circle at 14% 12%, color-mix(in srgb, var(--accent) 17%, transparent), transparent 29%),
+    radial-gradient(circle at 86% 82%, color-mix(in srgb, var(--wall-secondary) 21%, transparent), transparent 32%);
+  background-attachment: fixed;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 72px, #000 calc(100% - 56px), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 72px, #000 calc(100% - 56px), transparent 100%);
 }
 
 .list {
@@ -1720,7 +1775,6 @@ html[data-page="songs"] body::before {
 /* ---------- 桌面无限墙：固定高度的视口窗口，世界层在下面无限平移 ---------- */
 .wall--infinite {
   height: clamp(540px, 84vh, 860px);
-  margin-bottom: clamp(36px, 5vw, 64px);
   padding: 0;
   overflow: hidden;
   cursor: grab;
@@ -1772,14 +1826,16 @@ html[data-page="songs"] body::before {
 
 .wall--infinite.is-dragging .tile:hover .tile__copy { opacity: 0; }
 
-/* 视口四周的浅暗角，和 Folia 墙面的 has-vignette 同一种收边 */
+/* 视口四周的暗角 + 底边渐隐进暗底，露出的下一行海报不会硬切在视口边上 */
 .wall--infinite::after {
   content: "";
   position: absolute;
   inset: 0;
   z-index: 3;
   pointer-events: none;
-  background: radial-gradient(ellipse at center, transparent 74%, var(--wall-vignette) 100%);
+  background:
+    linear-gradient(to bottom, transparent 84%, color-mix(in srgb, var(--wall-dark-bg) 90%, transparent) 100%),
+    radial-gradient(ellipse at center, transparent 72%, var(--wall-vignette) 100%);
 }
 
 .wall__hint {
@@ -2099,8 +2155,13 @@ html[data-page="songs"] body::before {
   position: relative;
   z-index: 1;
   border-radius: 0;
-  border-color: color-mix(in srgb, var(--wall-ink) 24%, transparent);
+  border-color: rgba(255, 255, 255, 0.22);
   background: transparent;
+  color: #f6eef4;
+}
+
+.wall .empty__desc {
+  color: rgba(246, 238, 244, 0.64);
 }
 
 .empty__eyes {
@@ -3549,9 +3610,10 @@ html[data-theme="p5"] .stage__poses {
     font-size: 13px;
   }
 
+  .wall-fade { height: clamp(96px, 24vw, 150px); }
+  .wall-fade--out { height: 64px; }
   .wall {
-    margin-bottom: 44px;
-    padding: 0 12px 24px;
+    padding: 22px 12px 28px;
   }
   .list { max-width: none; }
   .tile__title { font-size: clamp(19px, 9.2cqw, 34px); }

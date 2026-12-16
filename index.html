@@ -7,7 +7,7 @@
   <title>小针彩 · 点歌单</title>
   <link rel="icon" type="image/png" sizes="40x40" href="assets/favicon.png">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=20261217d">
+  <link rel="stylesheet" href="styles.css?v=20261217e">
   <script type="importmap">
   {
     "imports": {
@@ -178,6 +178,9 @@
 
       </section>
 
+      <!-- 从上方正常底色渐入暗色展厅，再进入海报墙，避免文字区和海报墙之间出现亮度分界线 -->
+      <div class="wall-fade wall-fade--in" aria-hidden="true"></div>
+
       <!-- 唱片封套墙：Folia Bravais 式大小格拼贴，真实专辑封面 + 8px 缝隙 -->
       <section class="wall" data-rail aria-label="唱片封套墙">
         <div class="list" id="list" aria-live="polite"></div>
@@ -189,6 +192,8 @@
           <p class="empty__desc">没找到匹配的歌。换个关键词，或者试试全拼首字母（zhou、zjl）。</p>
         </div>
       </section>
+
+      <div class="wall-fade wall-fade--out" aria-hidden="true"></div>
     </section>
 
     <!-- ============ 炸虾是GOAT：立绘滚动舞台 ============
@@ -387,9 +392,9 @@
     <img src="assets/memes/gan-ma.png" alt="">
   </button>
 
-  <script src="data/pinyin.js?v=20261217d"></script>
-  <script src="data/streamer.js?v=20261217d"></script>
-  <script src="app.js?v=20261217d"></script>
-  <script type="module" src="tv3d.js?v=20261217d"></script>
+  <script src="data/pinyin.js?v=20261217e"></script>
+  <script src="data/streamer.js?v=20261217e"></script>
+  <script src="app.js?v=20261217e"></script>
+  <script type="module" src="tv3d.js?v=20261217e"></script>
 </body>
 </html>
