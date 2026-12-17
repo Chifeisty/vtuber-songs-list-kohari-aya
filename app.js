@@ -61,9 +61,16 @@
   var toast = document.getElementById("toast");
   var progress = document.getElementById("progress");
   var palette = document.getElementById("palette");
+  var paletteDialog = palette.querySelector(".palette__dialog");
+  var paletteStage = palette.querySelector(".palette__stage");
   var paletteInput = document.getElementById("paletteInput");
   var paletteResults = document.getElementById("paletteResults");
   var paletteFooter = palette.querySelector(".palette__footer");
+  var tvPrompt = document.getElementById("tvPrompt");
+  var tvPromptGo = document.getElementById("tvPromptGo");
+  var tvPromptDismiss = document.getElementById("tvPromptDismiss");
+  var tvPromptTitle = document.getElementById("tvPromptTitle");
+  var tvPromptArtist = document.getElementById("tvPromptArtist");
   var toTop = document.getElementById("toTop");
 
   var LANG_LABELS = { jp: "日文", zh: "中文", en: "英文" };
@@ -79,6 +86,14 @@
   var paletteMatches = [];
   var paletteIndex = 0;
   var toastTimer;
+  var paletteClosing = false;
+  var paletteCloseTimer = 0;
+  var paletteHeightAnim = null;
+  var tvPromptOpen = false;
+  var tvPromptSong = null;
+  var tvPromptHideTimer = 0;
+  var tvPromptShowTimer = 0;
+  var wallFlight = { raf: 0, active: false, foundTimer: 0 };
 
   /* 品牌色写成 --brand-*，不要直接写 --accent：行内样式优先级最高，
      直接写会把两套新皮肤（莱茵生命 / 心之怪盗）按死成粉色。
@@ -1128,19 +1143,43 @@
     return { el: el, tiles: tiles, bx: null, by: null, key: "" };
   }
 
+  /* 某块某槽位在无限世界里的位置（模板变体 + 坐标哈希镜像，块内排版与 assignInfiniteBlock 一致） */
+  function infiniteTileRect(bx, by, slotIndex) {
+    var cellX = Math.floor(bx / 2);
+    var localCol = bx - cellX * 2;
+    var cellY = Math.floor(by / 2);
+    var localRow = by - cellY * 2;
+    var localIndex = localRow * 2 + localCol;
+    var template = WALL_DESKTOP_FULL[(localCol + localRow * 2) % 4];
+    var flip = hashBlock(cellX, cellY, localIndex) % 4;
+    var slot = reflectSlot(template.slots[slotIndex], flip);
+    var x = slot[0] * INF_PITCH;
+    var y = slot[1] * INF_PITCH;
+    var w = slot[2] * INF_PITCH - WALL_GAP;
+    var h = slot[3] * INF_PITCH - WALL_GAP;
+    return {
+      relX: x,
+      relY: y,
+      w: w,
+      h: h,
+      cx: bx * INF_BLOCK_W + x + w / 2,
+      cy: by * INF_BLOCK_H + y + h / 2,
+      area: slot[2] * slot[3]
+    };
+  }
+
   function assignInfiniteBlock(block, bx, by) {
     var cellX = Math.floor(bx / 2);
     var localCol = bx - cellX * 2;
     var cellY = Math.floor(by / 2);
     var localRow = by - cellY * 2;
     var localIndex = localRow * 2 + localCol;
-    /* 2×2 块为一个周期：每块轮一种模板，镜像由块坐标哈希决定 */
-    var template = WALL_DESKTOP_FULL[(localCol + localRow * 2) % 4];
-    var flip = hashBlock(cellX, cellY, localIndex) % 4;
     var baseSlot = localIndex * 12;
     var songCount = data.songs.length;
 
     block.el.hidden = false;
+    block.el.dataset.bx = String(bx);
+    block.el.dataset.by = String(by);
     block.el.style.transform = "translate3d(" + (bx * INF_BLOCK_W) + "px," + (by * INF_BLOCK_H) + "px,0)";
     block.bx = bx;
     block.by = by;
@@ -1148,16 +1187,12 @@
 
     for (var i = 0; i < 12; i++) {
       var parts = block.tiles[i];
-      var slot = reflectSlot(template.slots[i], flip);
-      var x = slot[0] * INF_PITCH;
-      var y = slot[1] * INF_PITCH;
-      var w = slot[2] * INF_PITCH - WALL_GAP;
-      var h = slot[3] * INF_PITCH - WALL_GAP;
-      parts.tile.style.left = x + "px";
-      parts.tile.style.top = y + "px";
-      parts.tile.style.width = w + "px";
-      parts.tile.style.height = h + "px";
-      parts.tile.style.setProperty("--tile-pop", ((w + WALL_GAP) / w).toFixed(4));
+      var rect = infiniteTileRect(bx, by, i);
+      parts.tile.style.left = rect.relX + "px";
+      parts.tile.style.top = rect.relY + "px";
+      parts.tile.style.width = rect.w + "px";
+      parts.tile.style.height = rect.h + "px";
+      parts.tile.style.setProperty("--tile-pop", ((rect.w + WALL_GAP) / rect.w).toFixed(4));
       var songIndex = (baseSlot + i) % songCount;
       fillTile(parts, data.songs[songIndex], songIndex);
     }
@@ -1292,6 +1327,8 @@
     if (!wallInfiniteActive || infinite.drag) return;
     if (event.button !== 0 || !event.isPrimary) return;
     if (event.pointerType === "touch") return;
+    if (wallFlight.active) stopWallFlight();
+    if (wallEl && wallEl.classList.contains("has-found")) clearFoundTiles();
     stopWallInertia();
     infinite.suppressClick = false;
     infinite.drag = {
@@ -1623,6 +1660,7 @@
     reelState.whole = -1;
     currentSongIndex = -1;
     syncCurrentTiles();
+    if (tvPromptOpen || tvPromptShowTimer) hideTvPrompt(false);
     if (reelEl) reelEl.classList.remove("is-done", "is-settled");
     if (reelBtn) { reelBtn.disabled = false; reelBtn.textContent = "摇"; }
     if (reelCopy) reelCopy.hidden = true;
@@ -1649,6 +1687,13 @@
     if (reelBtn) { reelBtn.disabled = false; reelBtn.textContent = "摇"; }
     if (reelCopy) reelCopy.hidden = !song;
     if (song && reelLive) reelLive.textContent = "抽中：" + song.title + "，" + song.artist;
+    /* 让电视先落定一下，再把提示从屏幕里弹出来 */
+    clearTimeout(tvPromptShowTimer);
+    if (song && palette && !palette.hidden && !paletteClosing) {
+      tvPromptShowTimer = setTimeout(function () {
+        if (reelState.song === song && !reelState.spinning) showTvPrompt(song);
+      }, 260);
+    }
   }
 
   function spinReel() {
@@ -1657,6 +1702,9 @@
       return;
     }
     if (reelState.spinning) return;
+    clearTimeout(tvPromptShowTimer);
+    hideTvPrompt(true);
+    clearFoundTiles();
 
     var len = reelState.pool.length;
     /* 从当前位置续着往前滚。先等概率选最终落点（同曲不连抽），再反推整数格距离：
@@ -1759,6 +1807,7 @@
     }
 
     lastVisible = visible;
+    if (wallEl && wallEl.classList.contains("has-found")) clearFoundTiles();
     var wantInfinite = !isWallMobile() && data.songs.length > 0 && visible.length === data.songs.length;
     if (wantInfinite) {
       mountInfiniteWall();
@@ -2431,9 +2480,452 @@
     return 5;
   }
 
+  function prefersReducedMotion() {
+    try {
+      return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    } catch (error) {
+      return false;
+    }
+  }
+
+  /* ---------- 浮层高度平滑过渡：搜索框输入导致结果区出现 / 行数变化时不再硬跳 ---------- */
+  function cancelPaletteHeightAnim() {
+    if (paletteHeightAnim) {
+      try { paletteHeightAnim.cancel(); } catch (error) { /* 已结束 */ }
+      paletteHeightAnim = null;
+    }
+    if (paletteDialog) paletteDialog.style.height = "";
+  }
+
+  function animatePaletteHeight(update) {
+    if (!paletteDialog || palette.hidden || paletteClosing) {
+      update();
+      return;
+    }
+    var before = paletteDialog.getBoundingClientRect().height;
+    if (paletteHeightAnim) {
+      try { paletteHeightAnim.cancel(); } catch (error) { /* 已结束 */ }
+      paletteHeightAnim = null;
+    }
+    paletteDialog.style.height = "";
+    update();
+    if (prefersReducedMotion()) return;
+    var after = paletteDialog.getBoundingClientRect().height;
+    if (!(before > 0) || Math.abs(after - before) < 0.5) return;
+    paletteDialog.style.height = before + "px";
+    void paletteDialog.offsetHeight;
+    var anim = paletteDialog.animate(
+      [{ height: before + "px" }, { height: after + "px" }],
+      { duration: 300, easing: "cubic-bezier(0.22, 0.72, 0.28, 1)" }
+    );
+    paletteHeightAnim = anim;
+    anim.onfinish = function () {
+      if (paletteHeightAnim !== anim) return;
+      paletteHeightAnim = null;
+      paletteDialog.style.height = "";
+    };
+    anim.oncancel = function () {
+      if (paletteHeightAnim === anim) paletteHeightAnim = null;
+    };
+  }
+
+  function renderPaletteAnimated() {
+    animatePaletteHeight(renderPalette);
+  }
+
+  /* ---------- 电视抽选提示：从屏幕里弹出的 CRT 风格确认牌 ---------- */
+  function hideTvPrompt(immediate) {
+    if (!tvPrompt) return;
+    clearTimeout(tvPromptHideTimer);
+    clearTimeout(tvPromptShowTimer);
+    tvPromptOpen = false;
+    tvPromptSong = null;
+    if (paletteStage) paletteStage.classList.remove("has-prompt");
+    if (immediate || tvPrompt.hidden) {
+      tvPrompt.classList.remove("is-in", "is-leaving", "is-committing");
+      tvPrompt.hidden = true;
+      return;
+    }
+    tvPrompt.classList.remove("is-in");
+    tvPrompt.classList.add("is-leaving");
+    tvPromptHideTimer = setTimeout(function () {
+      tvPrompt.hidden = true;
+      tvPrompt.classList.remove("is-leaving");
+    }, 170);
+  }
+
+  function showTvPrompt(song) {
+    if (!tvPrompt || !palette || palette.hidden || paletteClosing || !song) return;
+    clearTimeout(tvPromptShowTimer);
+    clearTimeout(tvPromptHideTimer);
+    tvPromptSong = song;
+    tvPromptTitle.textContent = song.title;
+    tvPromptArtist.textContent = song.artist + (song.note ? " · " + song.note : "");
+    tvPromptGo.setAttribute("aria-label", "跳转到 " + song.title + " 的封面");
+    tvPrompt.hidden = false;
+    tvPrompt.classList.remove("is-leaving", "is-in", "is-committing");
+    if (paletteStage) paletteStage.classList.add("has-prompt");
+    void tvPrompt.offsetWidth;
+    tvPrompt.classList.add("is-in");
+    tvPromptOpen = true;
+    try { tvPromptGo.focus({ preventScroll: true }); } catch (error) { tvPromptGo.focus(); }
+  }
+
+  function paletteFocusable() {
+    var items = [paletteInput];
+    if (paletteResults && !paletteResults.hidden) {
+      items = items.concat(Array.prototype.slice.call(paletteResults.querySelectorAll("button")));
+    }
+    if (tvPromptOpen && tvPrompt && !tvPrompt.hidden) {
+      if (tvPromptGo) items.push(tvPromptGo);
+      if (tvPromptDismiss) items.push(tvPromptDismiss);
+    }
+    return items;
+  }
+
+  function trapPaletteTab(event) {
+    if (event.key !== "Tab") return;
+    var focusable = paletteFocusable();
+    if (!focusable.length) return;
+    var position = focusable.indexOf(document.activeElement);
+    if (event.shiftKey && position <= 0) {
+      event.preventDefault();
+      focusable[focusable.length - 1].focus();
+    } else if (!event.shiftKey && position >= focusable.length - 1) {
+      event.preventDefault();
+      focusable[0].focus();
+    } else if (position === -1) {
+      event.preventDefault();
+      focusable[0].focus();
+    }
+  }
+
+  /* ---------- 关闭浮层：普通关闭轻收，确认跳转时做 CRT 扫描线收束动画 ---------- */
+  function finishPaletteClose() {
+    clearTimeout(paletteCloseTimer);
+    paletteCloseTimer = 0;
+    paletteClosing = false;
+    cancelPaletteHeightAnim();
+    hideTvPrompt(true);
+    if (palette) {
+      palette.hidden = true;
+      palette.classList.remove("is-closing", "is-jumping", "has-query");
+      palette.removeAttribute("aria-busy");
+    }
+    document.body.classList.remove("palette-open");
+    if (paletteInput) paletteInput.value = "";
+    if (paletteResults) paletteResults.replaceChildren();
+    if (paletteFooter) paletteFooter.hidden = true;
+  }
+
+  function closePalette() {
+    if (!palette || palette.hidden || paletteClosing) return;
+    if (prefersReducedMotion()) {
+      finishPaletteClose();
+      return;
+    }
+    paletteClosing = true;
+    palette.classList.remove("is-jumping");
+    palette.classList.add("is-closing");
+    clearTimeout(paletteCloseTimer);
+    paletteCloseTimer = setTimeout(finishPaletteClose, 240);
+  }
+
+  function confirmTvPrompt() {
+    if (!tvPromptOpen || !tvPromptSong || paletteClosing || !palette || palette.hidden) return;
+    var songIndex = data.songs.indexOf(tvPromptSong);
+    if (songIndex < 0) return;
+    triggerPaletteJump(songIndex);
+  }
+
+  function triggerPaletteJump(songIndex) {
+    if (paletteClosing || !palette || palette.hidden) return;
+    paletteClosing = true;
+    clearTimeout(paletteCloseTimer);
+    if (prefersReducedMotion()) {
+      finishPaletteClose();
+      flyToSongCover(songIndex);
+      return;
+    }
+    palette.classList.remove("is-closing");
+    palette.classList.add("is-jumping");
+    if (tvPrompt) tvPrompt.classList.add("is-committing");
+    paletteCloseTimer = setTimeout(function () {
+      finishPaletteClose();
+      flyToSongCover(songIndex);
+    }, 420);
+  }
+
+  /* ---------- 关闭后弹簧飞行：把抽中的封面送到屏幕正中 ---------- */
+  function stopWallFlight() {
+    if (wallFlight.raf) cancelAnimationFrame(wallFlight.raf);
+    wallFlight.raf = 0;
+    wallFlight.active = false;
+    if (wallEl) wallEl.classList.remove("wall--flying");
+  }
+
+  function clearFoundTiles() {
+    if (wallEl) wallEl.classList.remove("has-found");
+    if (!list) return;
+    clearTimeout(wallFlight.foundTimer);
+    var found = list.querySelectorAll(".tile.is-found");
+    for (var i = 0; i < found.length; i++) found[i].classList.remove("is-found");
+  }
+
+  function markFoundTile(tile) {
+    if (!tile) return;
+    tile.classList.remove("is-found");
+    void tile.offsetWidth;
+    tile.classList.add("is-found");
+    if (wallEl) wallEl.classList.add("has-found");
+    clearTimeout(wallFlight.foundTimer);
+    wallFlight.foundTimer = setTimeout(function () {
+      tile.classList.remove("is-found");
+      if (wallEl) wallEl.classList.remove("has-found");
+    }, 3800);
+  }
+
+  function findInfiniteCoverTarget(songIndex) {
+    var count = data.songs.length;
+    if (!count || !infinite.viewW || !infinite.viewH) return null;
+    var centerX = infinite.viewW / 2 - infinite.camX;
+    var centerY = infinite.viewH / 2 - infinite.camY;
+    var cellW = INF_BLOCK_W * 2;
+    var cellH = INF_BLOCK_H * 2;
+    var baseCellX = Math.floor(centerX / cellW);
+    var baseCellY = Math.floor(centerY / cellH);
+    var best = null;
+    for (var cy = baseCellY - 1; cy <= baseCellY + 1; cy++) {
+      for (var cx = baseCellX - 1; cx <= baseCellX + 1; cx++) {
+        for (var localIndex = 0; localIndex < 4; localIndex++) {
+          var localCol = localIndex % 2;
+          var localRow = Math.floor(localIndex / 2);
+          var baseSlot = localIndex * 12;
+          for (var slotIndex = 0; slotIndex < 12; slotIndex++) {
+            if ((baseSlot + slotIndex) % count !== songIndex) continue;
+            var bx = cx * 2 + localCol;
+            var by = cy * 2 + localRow;
+            var rect = infiniteTileRect(bx, by, slotIndex);
+            var dist = Math.hypot(rect.cx - centerX, rect.cy - centerY);
+            /* 综合距离与封面面积：优先把离得近的大封面送到屏幕正中 */
+            var score = dist - rect.area * 55;
+            if (!best || score < best.score) {
+              best = {
+                bx: bx,
+                by: by,
+                slotIndex: slotIndex,
+                cx: rect.cx,
+                cy: rect.cy,
+                w: rect.w,
+                h: rect.h,
+                score: score
+              };
+            }
+          }
+        }
+      }
+    }
+    return best;
+  }
+
+  function wallCenterScrollTarget() {
+    if (!wallEl) return window.scrollY;
+    var rect = wallEl.getBoundingClientRect();
+    var center = window.scrollY + rect.top + rect.height / 2;
+    var maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    return Math.max(0, Math.min(maxScroll, center - window.innerHeight / 2));
+  }
+
+  function startInfiniteCoverFlight(target) {
+    if (!target) return;
+    ensureInfinitePool();
+    updateInfiniteBlocks();
+    var targetCamX = infinite.viewW / 2 - target.cx;
+    var targetCamY = infinite.viewH / 2 - target.cy;
+    var scrollStart = window.scrollY;
+    var scrollTarget = wallCenterScrollTarget();
+    clearFoundTiles();
+    if (prefersReducedMotion() || !wallEl) {
+      setInfiniteCamera(targetCamX, targetCamY);
+      window.scrollTo(0, scrollTarget);
+      var blockAtRest = infinite.map[target.bx + "," + target.by];
+      markFoundTile(blockAtRest ? blockAtRest.tiles[target.slotIndex].tile : null);
+      return;
+    }
+    wallFlight.active = true;
+    wallEl.classList.add("wall--flying");
+    var startX = infinite.camX;
+    var startY = infinite.camY;
+    var dx = targetCamX - startX;
+    var dy = targetCamY - startY;
+    var distTotal = Math.hypot(dx, dy);
+    var vx = 0;
+    var vy = 0;
+    /* 欠阻尼弹簧：刚度 120、阻尼 15.5（阻尼比约 0.7），起步有加速度、到位轻微回弹 */
+    var stiffness = 120;
+    var damping = 15.5;
+    var started = 0;
+    var last = 0;
+    function step(now) {
+      if (!wallFlight.active) return;
+      if (!started) { started = now; last = now; }
+      var dt = Math.min(0.033, (now - last) / 1000);
+      last = now;
+      var substeps = Math.max(1, Math.ceil(dt / 0.004));
+      var h = dt / substeps;
+      for (var i = 0; i < substeps; i++) {
+        var ax = -stiffness * (infinite.camX - targetCamX) - damping * vx;
+        var ay = -stiffness * (infinite.camY - targetCamY) - damping * vy;
+        vx += ax * h;
+        vy += ay * h;
+        infinite.camX += vx * h;
+        infinite.camY += vy * h;
+      }
+      applyInfiniteCamera();
+      var progress = 1;
+      if (distTotal > 1) {
+        progress = 1 - ((targetCamX - infinite.camX) * dx + (targetCamY - infinite.camY) * dy) / (distTotal * distTotal);
+      }
+      if (progress < 0) progress = 0;
+      else if (progress > 1) progress = 1;
+      if (scrollTarget !== scrollStart) {
+        window.scrollTo(0, scrollStart + (scrollTarget - scrollStart) * progress);
+      }
+      var remaining = Math.hypot(targetCamX - infinite.camX, targetCamY - infinite.camY);
+      var speed = Math.hypot(vx, vy);
+      if ((remaining < 0.6 && speed < 7) || now - started > 1900) {
+        infinite.camX = targetCamX;
+        infinite.camY = targetCamY;
+        applyInfiniteCamera();
+        window.scrollTo(0, scrollTarget);
+        wallFlight.active = false;
+        wallFlight.raf = 0;
+        if (wallEl) wallEl.classList.remove("wall--flying");
+        var block = infinite.map[target.bx + "," + target.by];
+        markFoundTile(block ? block.tiles[target.slotIndex].tile : null);
+        return;
+      }
+      wallFlight.raf = requestAnimationFrame(step);
+    }
+    wallFlight.raf = requestAnimationFrame(step);
+  }
+
+  function flyToFiniteCover(songIndex, tries) {
+    if (!list) return;
+    var tile = list.querySelector('.tile[data-song-index="' + songIndex + '"]');
+    if (!tile) {
+      if ((tries || 0) < 24) {
+        requestAnimationFrame(function () { flyToFiniteCover(songIndex, (tries || 0) + 1); });
+      }
+      return;
+    }
+    clearFoundTiles();
+    var rect = tile.getBoundingClientRect();
+    var maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    var targetY = window.scrollY + rect.top + rect.height / 2 - window.innerHeight / 2;
+    targetY = Math.max(0, Math.min(maxScroll, targetY));
+    if (prefersReducedMotion() || Math.abs(targetY - window.scrollY) < 1) {
+      window.scrollTo(0, targetY);
+      markFoundTile(tile);
+      return;
+    }
+    var startY = window.scrollY;
+    var started = 0;
+    var duration = 760;
+    stopWallFlight();
+    wallFlight.active = true;
+    function step(now) {
+      if (!wallFlight.active) return;
+      if (!started) started = now;
+      var t = Math.min(1, (now - started) / duration);
+      var eased = 1 - Math.pow(1 - t, 3);
+      var overshoot = Math.sin(t * Math.PI) * 10 * (1 - t);
+      window.scrollTo(0, startY + (targetY - startY) * eased + overshoot);
+      if (t < 1) {
+        wallFlight.raf = requestAnimationFrame(step);
+      } else {
+        window.scrollTo(0, targetY);
+        wallFlight.active = false;
+        wallFlight.raf = 0;
+        markFoundTile(tile);
+      }
+    }
+    wallFlight.raf = requestAnimationFrame(step);
+  }
+
+  function startCoverFlight(songIndex) {
+    if (songIndex < 0) return;
+    stopWallFlight();
+    clearFoundTiles();
+    if (wallInfiniteActive && wallEl && wallEl.clientWidth > 0) {
+      if (ensureInfinitePool()) {
+        applyInfiniteCamera();
+        var target = findInfiniteCoverTarget(songIndex);
+        if (target) {
+          startInfiniteCoverFlight(target);
+          return;
+        }
+      }
+    }
+    flyToFiniteCover(songIndex, 0);
+  }
+
+  function resetSongsFiltersForJump() {
+    var changed = false;
+    if (search.value) {
+      search.value = "";
+      changed = true;
+    }
+    if (activeLang !== "all") {
+      activeLang = "all";
+      if (langDropdown) langDropdown.setOptions(langOptions, "all");
+      changed = true;
+    }
+    if (activeVersion !== "all") {
+      activeVersion = "all";
+      if (versionDropdown) versionDropdown.setOptions(versionOptions, "all");
+      changed = true;
+    }
+    if (activeArtist !== "all") {
+      activeArtist = "all";
+      if (artistDropdown) artistDropdown.setOptions(artistOptions, "all");
+      changed = true;
+    }
+    if (changed) {
+      if (clear) clear.hidden = true;
+      render();
+    }
+  }
+
+  function flyToSongCover(songIndex) {
+    var launch = function () {
+      /* 桌面只要还有搜索 / 筛选，就清回完整歌单并切回无限墙，
+         这样抽中的封面一定能被弹簧镜头带到屏幕正中 */
+      var filtersActive = Boolean(search.value) || activeLang !== "all" || activeVersion !== "all" || activeArtist !== "all";
+      if (!isWallMobile() && (filtersActive || !wallInfiniteActive)) {
+        if (filtersActive) resetSongsFiltersForJump();
+        else render();
+        currentSongIndex = songIndex;
+        syncCurrentTiles();
+      }
+      requestAnimationFrame(function () {
+        startCoverFlight(songIndex);
+      });
+    };
+    if (currentPage !== "songs") {
+      setPage("songs", { push: true, scene: false, animate: false });
+      requestAnimationFrame(function () {
+        requestAnimationFrame(launch);
+      });
+      return;
+    }
+    launch();
+  }
+
   function renderPalette() {
     var tokens = tokenize(paletteInput.value);
     paletteResults.replaceChildren();
+    if (tokens.length && (tvPromptOpen || tvPromptShowTimer)) hideTvPrompt(false);
 
     /* 打开时只留一个搜索框：没输入就不列任何曲目，也不显示底部操作提示。
        搜索结果出现后才展开结果区和快捷键说明；清空输入会重新收起。 */
@@ -2516,7 +3008,14 @@
 
   function openPalette() {
     closeAllDropdowns();
+    if (paletteClosing) finishPaletteClose();
+    clearTimeout(paletteCloseTimer);
+    paletteCloseTimer = 0;
+    paletteClosing = false;
+    cancelPaletteHeightAnim();
+    hideTvPrompt(true);
     palette.hidden = false;
+    palette.classList.remove("is-closing", "is-jumping", "has-query");
     document.body.classList.add("palette-open");
     paletteInput.value = "";
     paletteIndex = 0;
@@ -2524,13 +3023,9 @@
     /* 电视从隐藏浮层里显示出来，先按真实高度把轨道中心对齐；
        tv3d 的循环发现尺寸变了会按新窗口高度重画屏幕纹理 */
     reelDraw();
-    setTimeout(function () { paletteInput.focus(); }, 0);
-  }
-
-  function closePalette() {
-    palette.hidden = true;
-    document.body.classList.remove("palette-open");
-    paletteInput.value = "";
+    setTimeout(function () {
+      if (!palette.hidden && !paletteClosing && !tvPromptOpen) paletteInput.focus();
+    }, 0);
   }
 
   /* 中文输入法在拼写阶段会一路触发 input，那时框里是「haoxiangni」这种拼音串，
@@ -2542,12 +3037,12 @@
   paletteInput.addEventListener("compositionend", function () {
     composing = false;
     paletteIndex = 0;
-    renderPalette();
+    renderPaletteAnimated();
   });
   paletteInput.addEventListener("input", function (event) {
     if (composing || event.isComposing) return;
     paletteIndex = 0;
-    renderPalette();
+    renderPaletteAnimated();
   });
 
   paletteInput.addEventListener("keydown", function (event) {
@@ -2565,25 +3060,29 @@
       }
     } else if (event.key === "Enter") {
       event.preventDefault();
+      if (tvPromptOpen) {
+        confirmTvPrompt();
+        return;
+      }
       var selected = paletteMatches[paletteIndex];
       if (selected) {
         copySong(selected.song);
         closePalette();
       }
-    } else if (event.key === "Tab") {
-      var focusable = [paletteInput].concat(
-        Array.prototype.slice.call(paletteResults.querySelectorAll("button"))
-      );
-      var position = focusable.indexOf(document.activeElement);
-      if (event.shiftKey && position <= 0) {
-        event.preventDefault();
-        focusable[focusable.length - 1].focus();
-      } else if (!event.shiftKey && position === focusable.length - 1) {
-        event.preventDefault();
-        focusable[0].focus();
-      }
     }
   });
+
+  palette.addEventListener("keydown", function (event) {
+    if (event.key === "Tab") trapPaletteTab(event);
+  });
+
+  if (tvPromptGo) tvPromptGo.addEventListener("click", confirmTvPrompt);
+  if (tvPromptDismiss) {
+    tvPromptDismiss.addEventListener("click", function () {
+      hideTvPrompt(false);
+      if (!palette.hidden && !paletteClosing) paletteInput.focus();
+    });
+  }
 
   palette.querySelector("[data-close]").addEventListener("click", closePalette);
   var openPaletteBtn = document.getElementById("openPaletteBtn");
@@ -2620,7 +3119,12 @@
     }
     if (event.key === "Escape") {
       if (!palette.hidden) {
-        closePalette();
+        if (tvPromptOpen) {
+          hideTvPrompt(false);
+          if (!paletteClosing) paletteInput.focus();
+        } else {
+          closePalette();
+        }
         return;
       }
       var openDropdown = dropdowns.filter(function (dropdown) { return dropdown.isOpen(); })[0];

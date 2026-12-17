@@ -7,7 +7,7 @@
   <title>小针彩 · 点歌单</title>
   <link rel="icon" type="image/png" sizes="40x40" href="assets/favicon.png">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=20261217e">
+  <link rel="stylesheet" href="styles.css?v=20261217f">
   <script type="importmap">
   {
     "imports": {
@@ -361,6 +361,24 @@
           <p class="sr-only" id="reelLive" aria-live="polite"></p>
         </section>
         <p class="palette__stage-hint"><b>抽歌台</b>拖动旋转 · 点旋钮摇一首 · 点屏幕复制</p>
+
+        <!-- 抽中后从电视屏幕里弹出的提示：确认后收起面板并把镜头飞到这首歌的封面 -->
+        <div class="tv-prompt" id="tvPrompt" role="dialog" aria-label="抽选结果" hidden>
+          <span class="tv-prompt__scan" aria-hidden="true"></span>
+          <div class="tv-prompt__top">
+            <span class="tv-prompt__kicker"><i aria-hidden="true"></i>TV 抽选完成</span>
+            <button class="tv-prompt__dismiss" id="tvPromptDismiss" type="button">继续抽</button>
+          </div>
+          <button class="tv-prompt__go" id="tvPromptGo" type="button">
+            <span class="tv-prompt__title" id="tvPromptTitle">—</span>
+            <span class="tv-prompt__artist" id="tvPromptArtist">—</span>
+            <span class="tv-prompt__action">
+              <span>跳转到这首歌的封面</span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M12 6l6 6-6 6"/></svg>
+            </span>
+            <span class="tv-prompt__note">确认后面板收起，镜头定位到这张封面</span>
+          </button>
+        </div>
       </div>
       <div class="palette__search">
         <div class="palette__input-wrap">
@@ -392,9 +410,9 @@
     <img src="assets/memes/gan-ma.png" alt="">
   </button>
 
-  <script src="data/pinyin.js?v=20261217e"></script>
-  <script src="data/streamer.js?v=20261217e"></script>
-  <script src="app.js?v=20261217e"></script>
-  <script type="module" src="tv3d.js?v=20261217e"></script>
+  <script src="data/pinyin.js?v=20261217f"></script>
+  <script src="data/streamer.js?v=20261217f"></script>
+  <script src="app.js?v=20261217f"></script>
+  <script type="module" src="tv3d.js?v=20261217f"></script>
 </body>
 </html>
