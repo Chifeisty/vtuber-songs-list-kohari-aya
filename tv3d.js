@@ -973,7 +973,7 @@ function init() {
   function loop() {
     requestAnimationFrame(loop);
     if (document.hidden) return;
-    /* 电视现在藏在 Ctrl+K 浮层里：收起时不渲染，省掉看不见的 WebGL 帧 */
+    /* 电视藏在独立的抽歌台房间里：收起时不渲染，省掉看不见的 WebGL 帧 */
     if (canvas.getClientRects().length === 0) return;
     const now = performance.now();
     /* transform / 速度 / 落定状态 / 浮层里的实际尺寸任一变化都要重画；

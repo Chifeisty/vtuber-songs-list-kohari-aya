@@ -72,6 +72,10 @@
   var tvPromptDismiss = document.getElementById("tvPromptDismiss");
   var tvPromptTitle = document.getElementById("tvPromptTitle");
   var tvPromptArtist = document.getElementById("tvPromptArtist");
+  var tvRoom = document.getElementById("tvRoom");
+  var reelRoomDialog = document.getElementById("reelRoomDialog");
+  var tvRoomClose = document.getElementById("tvRoomClose");
+  var reelBtnLabel = document.getElementById("reelBtnLabel");
   var toTop = document.getElementById("toTop");
 
   var LANG_LABELS = { jp: "日文", zh: "中文", en: "英文" };
@@ -94,6 +98,10 @@
   var tvPromptSong = null;
   var tvPromptHideTimer = 0;
   var tvPromptShowTimer = 0;
+  var reelRoomClosing = false;
+  var reelRoomJumping = false;
+  var reelRoomCloseTimer = 0;
+  var reelRoomReturnFocus = null;
   var wallFlight = { raf: 0, active: false, foundTimer: 0 };
 
   /* 品牌色写成 --brand-*，不要直接写 --accent：行内样式优先级最高，
@@ -2878,6 +2886,30 @@
     return accelDist + cruiseDist + v * td * (q - q * q * q + 0.5 * q * q * q * q);
   }
 
+  function syncReelButton() {
+    if (!reelBtn) return;
+    if (reelState.spinning) {
+      reelBtn.disabled = true;
+      reelBtn.classList.add("is-spinning");
+      if (reelBtnLabel) reelBtnLabel.textContent = "抽选中…"; else reelBtn.textContent = "抽选中…";
+    } else {
+      reelBtn.disabled = false;
+      reelBtn.classList.remove("is-spinning");
+      var label = reelState.song ? "再摇一首" : "摇一首";
+      if (reelBtnLabel) reelBtnLabel.textContent = label; else reelBtn.textContent = label;
+    }
+  }
+
+  /* 关闭抽歌台 / 跳转前停在半路：只停动画与按钮状态，不重置抽选结果 */
+  function stopReelSpin() {
+    if (reelState.raf) cancelAnimationFrame(reelState.raf);
+    reelState.raf = 0;
+    reelState.spinning = false;
+    if (reelTrack) reelTrack.dataset.speed = "0";
+    clearTimeout(tvPromptShowTimer);
+    syncReelButton();
+  }
+
   function resetReel() {
     if (reelState.raf) cancelAnimationFrame(reelState.raf);
     reelState.raf = 0;
@@ -2888,11 +2920,11 @@
     reelState.whole = -1;
     currentSongIndex = -1;
     syncCurrentTiles();
-    if (tvPromptOpen || tvPromptShowTimer) hideTvPrompt(false);
+    if (tvPromptOpen || tvPromptShowTimer) hideTvPrompt(true);
     if (reelEl) reelEl.classList.remove("is-done", "is-settled");
-    if (reelBtn) { reelBtn.disabled = false; reelBtn.textContent = "摇"; }
     if (reelCopy) reelCopy.hidden = true;
     if (reelTrack) reelTrack.dataset.speed = "0";
+    syncReelButton();
     reelDraw();
   }
 
@@ -2912,12 +2944,12 @@
       void reelEl.offsetWidth;
       reelEl.classList.add("is-settled");
     }
-    if (reelBtn) { reelBtn.disabled = false; reelBtn.textContent = "摇"; }
+    syncReelButton();
     if (reelCopy) reelCopy.hidden = !song;
     if (song && reelLive) reelLive.textContent = "抽中：" + song.title + "，" + song.artist;
-    /* 让电视先落定一下，再把提示从屏幕里弹出来 */
+    /* 让电视先落定一下，再把 CRT 提示牌弹到抽歌台下方 */
     clearTimeout(tvPromptShowTimer);
-    if (song && palette && !palette.hidden && !paletteClosing) {
+    if (song && tvRoom && !tvRoom.hidden && !reelRoomClosing && !reelRoomJumping) {
       tvPromptShowTimer = setTimeout(function () {
         if (reelState.song === song && !reelState.spinning) showTvPrompt(song);
       }, 260);
@@ -2929,10 +2961,13 @@
       flash("没有可抽的歌，放宽筛选再摇");
       return;
     }
-    if (reelState.spinning) return;
+    if (reelState.spinning || reelRoomClosing || reelRoomJumping) return;
     clearTimeout(tvPromptShowTimer);
     hideTvPrompt(true);
+    /* 新一轮抽选开始：把墙上上一轮留下的描边 / 压暗先清掉 */
     clearFoundTiles();
+    ringClearFound();
+    clearCollageFound();
 
     var len = reelState.pool.length;
     /* 从当前位置续着往前滚。先等概率选最终落点（同曲不连抽），再反推整数格距离：
@@ -2956,8 +2991,10 @@
     syncCurrentTiles();
     if (reelEl) reelEl.classList.remove("is-done", "is-settled");
     if (reelCopy) reelCopy.hidden = true;
-    if (reelBtn) { reelBtn.disabled = true; reelBtn.textContent = "…"; }
+    syncReelButton();
     if (reelLive) reelLive.textContent = "";
+    /* 开始滚轮后焦点留在对话框上：空格 / 回车不会再触发旧的「跳转」按钮 */
+    if (tvRoom && !tvRoom.hidden) focusReelDialog();
 
     var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduce || idle) {
@@ -3540,6 +3577,9 @@
   }
 
   function applyPage(page, opts) {
+    /* 浏览器前进 / 后退触发换页时，全屏面板不能罩在新页面上 */
+    if (palette && !palette.hidden) finishPaletteClose();
+    if (tvRoom && !tvRoom.hidden) finishReelRoomClose(false);
     Object.keys(views).forEach(function (id) {
       views[id].hidden = id !== page;
     });
@@ -3768,7 +3808,7 @@
     animatePaletteHeight(renderPalette);
   }
 
-  /* ---------- 电视抽选提示：从屏幕里弹出的 CRT 风格确认牌 ---------- */
+  /* ---------- 电视抽选提示：CRT 风格确认牌，弹在抽歌台房间下方（不遮挡电视） ---------- */
   function hideTvPrompt(immediate) {
     if (!tvPrompt) return;
     clearTimeout(tvPromptHideTimer);
@@ -3788,28 +3828,36 @@
     }, 170);
   }
 
-  /* 提示牌放在浮层下方空白区（不遮挡电视）：按对话框底边和剩余高度居中 */
+  function focusReelDialog() {
+    if (!reelRoomDialog) return;
+    try { reelRoomDialog.focus({ preventScroll: true }); } catch (error) { /* 忽略 */ }
+  }
+
+  /* 提示牌放在抽歌台对话框下方空白处：沿对话框中线对齐，不遮住电视与按钮 */
   function positionTvPrompt() {
-    if (!tvPrompt || tvPrompt.hidden || !paletteDialog) return;
+    if (!tvPrompt || tvPrompt.hidden || !reelRoomDialog) return;
     var vw = document.documentElement.clientWidth || window.innerWidth;
     var vh = window.innerHeight;
-    var dialogRect = paletteDialog.getBoundingClientRect();
+    var dialogRect = reelRoomDialog.getBoundingClientRect();
+    var promptW = tvPrompt.offsetWidth || 360;
     var promptH = tvPrompt.offsetHeight || 160;
-    var margin = 18;
-    var minTop = dialogRect.bottom + 26;
+    var margin = 16;
+    var minTop = dialogRect.bottom + 22;
     var room = vh - minTop - margin;
     var top;
     if (room >= promptH) {
-      top = minTop + (room - promptH) * 0.42;
+      top = minTop + (room - promptH) * 0.22;
     } else {
-      top = Math.max(12, vh - promptH - margin);
+      top = Math.max(margin, vh - promptH - margin);
     }
-    tvPrompt.style.left = Math.round(vw / 2) + "px";
+    var centerX = dialogRect.left + dialogRect.width / 2;
+    centerX = Math.max(12 + promptW / 2, Math.min(vw - 12 - promptW / 2, centerX));
+    tvPrompt.style.left = Math.round(centerX) + "px";
     tvPrompt.style.top = Math.round(top) + "px";
   }
 
   function showTvPrompt(song) {
-    if (!tvPrompt || !palette || palette.hidden || paletteClosing || !song) return;
+    if (!tvPrompt || !tvRoom || tvRoom.hidden || reelRoomClosing || reelRoomJumping || !song) return;
     clearTimeout(tvPromptShowTimer);
     clearTimeout(tvPromptHideTimer);
     tvPromptSong = song;
@@ -3825,14 +3873,11 @@
     try { tvPromptGo.focus({ preventScroll: true }); } catch (error) { tvPromptGo.focus(); }
   }
 
+  /* ---------- Ctrl+K 搜索面板：只做搜索，关闭时轻收 ---------- */
   function paletteFocusable() {
     var items = [paletteInput];
     if (paletteResults && !paletteResults.hidden) {
       items = items.concat(Array.prototype.slice.call(paletteResults.querySelectorAll("button")));
-    }
-    if (tvPromptOpen && tvPrompt && !tvPrompt.hidden) {
-      if (tvPromptGo) items.push(tvPromptGo);
-      if (tvPromptDismiss) items.push(tvPromptDismiss);
     }
     return items;
   }
@@ -3854,16 +3899,14 @@
     }
   }
 
-  /* ---------- 关闭浮层：普通关闭轻收，确认跳转时做 CRT 扫描线收束动画 ---------- */
   function finishPaletteClose() {
     clearTimeout(paletteCloseTimer);
     paletteCloseTimer = 0;
     paletteClosing = false;
     cancelPaletteHeightAnim();
-    hideTvPrompt(true);
     if (palette) {
       palette.hidden = true;
-      palette.classList.remove("is-closing", "is-jumping", "has-query");
+      palette.classList.remove("is-closing", "has-query");
       palette.removeAttribute("aria-busy");
     }
     document.body.classList.remove("palette-open");
@@ -3879,33 +3922,127 @@
       return;
     }
     paletteClosing = true;
-    palette.classList.remove("is-jumping");
     palette.classList.add("is-closing");
     clearTimeout(paletteCloseTimer);
-    paletteCloseTimer = setTimeout(finishPaletteClose, 240);
+    paletteCloseTimer = setTimeout(finishPaletteClose, 220);
   }
 
-  function confirmTvPrompt() {
-    if (!tvPromptOpen || !tvPromptSong || paletteClosing || !palette || palette.hidden) return;
+  /* ---------- 抽歌台：独立全屏房间，打开 / 关闭 / 抽中跳转 ---------- */
+  function openReelRoom() {
+    if (!tvRoom) return;
+    closeAllDropdowns();
+    if (!palette.hidden) finishPaletteClose();
+    if (!tvRoom.hidden) {
+      if (reelRoomClosing || reelRoomJumping) finishReelRoomClose(false);
+      else { focusReelDialog(); return; }
+    }
+    clearTimeout(reelRoomCloseTimer);
+    reelRoomCloseTimer = 0;
+    reelRoomClosing = false;
+    reelRoomJumping = false;
+    tvRoom.classList.remove("is-closing", "is-jumping");
+    reelRoomReturnFocus = document.activeElement && document.activeElement !== document.body && document.activeElement.focus
+      ? document.activeElement : null;
+    hideTvPrompt(true);
+    tvRoom.hidden = false;
+    document.body.classList.add("reel-room-open");
+    /* 每次打开都是干净的首屏：停掉上一轮、回到未抽状态 */
+    clearFoundTiles();
+    ringClearFound();
+    clearCollageFound();
+    resetReel();
+    requestAnimationFrame(function () {
+      if (tvRoom.hidden) return;
+      reelDraw();
+      focusReelDialog();
+    });
+  }
+
+  function finishReelRoomClose(restoreFocus) {
+    clearTimeout(reelRoomCloseTimer);
+    reelRoomCloseTimer = 0;
+    clearTimeout(tvPromptShowTimer);
+    hideTvPrompt(true);
+    stopReelSpin();
+    reelRoomClosing = false;
+    reelRoomJumping = false;
+    if (tvRoom) {
+      tvRoom.hidden = true;
+      tvRoom.classList.remove("is-closing", "is-jumping");
+    }
+    document.body.classList.remove("reel-room-open");
+    var back = reelRoomReturnFocus;
+    reelRoomReturnFocus = null;
+    if (restoreFocus && back && document.contains(back) && back.focus) {
+      try { back.focus({ preventScroll: true }); } catch (error) { /* 忽略 */ }
+    }
+  }
+
+  function closeReelRoom(immediate) {
+    if (!tvRoom || tvRoom.hidden || reelRoomClosing || reelRoomJumping) return;
+    clearTimeout(tvPromptShowTimer);
+    stopReelSpin();
+    hideTvPrompt(true);
+    if (immediate || prefersReducedMotion()) {
+      finishReelRoomClose(true);
+      return;
+    }
+    reelRoomClosing = true;
+    tvRoom.classList.add("is-closing");
+    clearTimeout(reelRoomCloseTimer);
+    reelRoomCloseTimer = setTimeout(function () { finishReelRoomClose(true); }, 210);
+  }
+
+  function reelFocusable() {
+    var items = [];
+    if (tvRoomClose) items.push(tvRoomClose);
+    if (reelBtn && !reelBtn.disabled) items.push(reelBtn);
+    if (tvPromptOpen && tvPrompt && !tvPrompt.hidden) {
+      if (tvPromptGo) items.push(tvPromptGo);
+      if (tvPromptDismiss) items.push(tvPromptDismiss);
+    }
+    return items;
+  }
+
+  function trapReelTab(event) {
+    if (event.key !== "Tab") return;
+    var focusable = reelFocusable();
+    if (!focusable.length) return;
+    var position = focusable.indexOf(document.activeElement);
+    if (event.shiftKey && position <= 0) {
+      event.preventDefault();
+      focusable[focusable.length - 1].focus();
+    } else if (!event.shiftKey && position >= focusable.length - 1) {
+      event.preventDefault();
+      focusable[0].focus();
+    } else if (position === -1) {
+      event.preventDefault();
+      focusable[0].focus();
+    }
+  }
+
+  function confirmTvPick() {
+    if (!tvPromptOpen || !tvPromptSong || reelRoomClosing || reelRoomJumping || !tvRoom || tvRoom.hidden) return;
     var songIndex = data.songs.indexOf(tvPromptSong);
     if (songIndex < 0) return;
-    triggerPaletteJump(songIndex);
+    triggerTvJump(songIndex);
   }
 
-  function triggerPaletteJump(songIndex) {
-    if (paletteClosing || !palette || palette.hidden) return;
-    paletteClosing = true;
-    clearTimeout(paletteCloseTimer);
+  function triggerTvJump(songIndex) {
+    if (reelRoomClosing || reelRoomJumping || !tvRoom || tvRoom.hidden) return;
+    reelRoomJumping = true;
+    clearTimeout(reelRoomCloseTimer);
+    reelRoomCloseTimer = 0;
     if (prefersReducedMotion()) {
-      finishPaletteClose();
+      finishReelRoomClose(false);
       flyToSongCover(songIndex);
       return;
     }
-    palette.classList.remove("is-closing");
-    palette.classList.add("is-jumping");
+    tvRoom.classList.remove("is-closing");
+    tvRoom.classList.add("is-jumping");
     if (tvPrompt) tvPrompt.classList.add("is-committing");
-    paletteCloseTimer = setTimeout(function () {
-      finishPaletteClose();
+    reelRoomCloseTimer = setTimeout(function () {
+      finishReelRoomClose(false);
       flyToSongCover(songIndex);
     }, 420);
   }
@@ -4150,7 +4287,6 @@
   function renderPalette() {
     var tokens = tokenize(paletteInput.value);
     paletteResults.replaceChildren();
-    if (tokens.length && (tvPromptOpen || tvPromptShowTimer)) hideTvPrompt(false);
 
     /* 打开时只留一个搜索框：没输入就不列任何曲目，也不显示底部操作提示。
        搜索结果出现后才展开结果区和快捷键说明；清空输入会重新收起。 */
@@ -4197,8 +4333,24 @@
       var button = document.createElement("button");
       button.type = "button";
       button.className = "palette__item" + (i === paletteIndex ? " is-active" : "");
+      button.setAttribute("aria-label", "复制 " + item.song.title + " — " + item.song.artist);
+
+      var thumb = document.createElement("span");
+      thumb.className = "palette__thumb";
+      thumb.setAttribute("aria-hidden", "true");
+      if (item.song.cover) {
+        var cover = document.createElement("img");
+        cover.alt = "";
+        cover.loading = "lazy";
+        cover.decoding = "async";
+        cover.draggable = false;
+        cover.src = item.song.cover;
+        cover.addEventListener("error", function () { cover.hidden = true; });
+        thumb.appendChild(cover);
+      }
 
       var main = document.createElement("span");
+      main.className = "palette__main";
       var title = document.createElement("span");
       title.className = "palette__item-title";
       title.textContent = item.song.title;
@@ -4216,6 +4368,7 @@
       hint.className = "palette__count";
       hint.textContent = String(item.index + 1).padStart(2, "0");
 
+      button.appendChild(thumb);
       button.appendChild(main);
       button.appendChild(lang);
       button.appendChild(hint);
@@ -4233,23 +4386,21 @@
 
   function openPalette() {
     closeAllDropdowns();
+    /* 两个面板不同时开：抽歌台开着时直接收掉，把屏幕让给搜索 */
+    if (tvRoom && !tvRoom.hidden) finishReelRoomClose(false);
     if (paletteClosing) finishPaletteClose();
     clearTimeout(paletteCloseTimer);
     paletteCloseTimer = 0;
     paletteClosing = false;
     cancelPaletteHeightAnim();
-    hideTvPrompt(true);
     palette.hidden = false;
-    palette.classList.remove("is-closing", "is-jumping", "has-query");
+    palette.classList.remove("is-closing", "has-query");
     document.body.classList.add("palette-open");
     paletteInput.value = "";
     paletteIndex = 0;
     renderPalette();
-    /* 电视从隐藏浮层里显示出来，先按真实高度把轨道中心对齐；
-       tv3d 的循环发现尺寸变了会按新窗口高度重画屏幕纹理 */
-    reelDraw();
     setTimeout(function () {
-      if (!palette.hidden && !paletteClosing && !tvPromptOpen) paletteInput.focus();
+      if (!palette.hidden && !paletteClosing) paletteInput.focus();
     }, 0);
   }
 
@@ -4285,10 +4436,6 @@
       }
     } else if (event.key === "Enter") {
       event.preventDefault();
-      if (tvPromptOpen) {
-        confirmTvPrompt();
-        return;
-      }
       var selected = paletteMatches[paletteIndex];
       if (selected) {
         copySong(selected.song);
@@ -4301,11 +4448,30 @@
     if (event.key === "Tab") trapPaletteTab(event);
   });
 
-  if (tvPromptGo) tvPromptGo.addEventListener("click", confirmTvPrompt);
+  /* ---------- 抽歌台事件：CRT 结果牌、继续抽、关闭、键盘 ---------- */
+  if (tvPromptGo) tvPromptGo.addEventListener("click", confirmTvPick);
   if (tvPromptDismiss) {
     tvPromptDismiss.addEventListener("click", function () {
-      hideTvPrompt(false);
-      if (!palette.hidden && !paletteClosing) paletteInput.focus();
+      if (reelRoomClosing || reelRoomJumping) return;
+      /* 「继续抽」不是只把牌子收走：直接开始下一轮 */
+      hideTvPrompt(true);
+      spinReel();
+    });
+  }
+  if (tvRoomClose) tvRoomClose.addEventListener("click", function () { closeReelRoom(false); });
+  var reelRoomBackdrop = tvRoom ? tvRoom.querySelector("[data-reel-close]") : null;
+  if (reelRoomBackdrop) reelRoomBackdrop.addEventListener("click", function () { closeReelRoom(false); });
+
+  if (reelRoomDialog) {
+    reelRoomDialog.addEventListener("keydown", function (event) {
+      if (event.key === "Tab") {
+        trapReelTab(event);
+        return;
+      }
+      if (event.target === reelRoomDialog && (event.key === " " || event.key === "Enter" || event.key === "Spacebar")) {
+        event.preventDefault();
+        if (!reelRoomClosing && !reelRoomJumping) spinReel();
+      }
     });
   }
   window.addEventListener("resize", function () {
@@ -4315,6 +4481,20 @@
   palette.querySelector("[data-close]").addEventListener("click", closePalette);
   var openPaletteBtn = document.getElementById("openPaletteBtn");
   if (openPaletteBtn) openPaletteBtn.addEventListener("click", openPalette);
+
+  /* 所有「搜索 / 抽歌台」入口走同一套打开逻辑（顶栏、导航快捷、首页按钮） */
+  Array.prototype.forEach.call(document.querySelectorAll("[data-open-search]"), function (btn) {
+    btn.addEventListener("click", function (event) {
+      event.preventDefault();
+      openPalette();
+    });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-open-reel]"), function (btn) {
+    btn.addEventListener("click", function (event) {
+      event.preventDefault();
+      openReelRoom();
+    });
+  });
 
   search.addEventListener("compositionstart", function () {
     composing = true;
@@ -4340,18 +4520,40 @@
   });
 
   document.addEventListener("keydown", function (event) {
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+    var isK = event.code === "KeyK" || (event.key && event.key.toLowerCase() === "k");
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && isK) {
       event.preventDefault();
-      if (palette.hidden) openPalette(); else closePalette();
+      if (event.repeat) return;
+      if (event.shiftKey) {
+        /* Ctrl/Cmd + Shift + K：抽歌台（收尾动画中再按一次则直接重开） */
+        if (tvRoom && !tvRoom.hidden) {
+          if (reelRoomClosing) {
+            finishReelRoomClose(false);
+            openReelRoom();
+          } else {
+            closeReelRoom(false);
+          }
+        } else {
+          openReelRoom();
+        }
+      } else {
+        /* Ctrl/Cmd + K：只做搜索 */
+        if (palette.hidden) openPalette(); else closePalette();
+      }
       return;
     }
     if (event.key === "Escape") {
       if (!palette.hidden) {
+        closePalette();
+        return;
+      }
+      if (tvRoom && !tvRoom.hidden) {
+        if (reelRoomClosing || reelRoomJumping) return;
         if (tvPromptOpen) {
           hideTvPrompt(false);
-          if (!paletteClosing) paletteInput.focus();
+          focusReelDialog();
         } else {
-          closePalette();
+          closeReelRoom(false);
         }
         return;
       }

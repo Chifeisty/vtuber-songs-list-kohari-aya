@@ -146,7 +146,8 @@ html.is-idle .topbar {
   backdrop-filter: none;
 }
 
-body.palette-open {
+body.palette-open,
+body.reel-room-open {
   overflow: hidden;
 }
 
@@ -364,6 +365,32 @@ html[data-theme="night"] .stars {
   width: 18px;
   height: 18px;
   fill: currentColor;
+}
+
+/* 顶栏工具：搜索 / 抽歌台（线性图标，抽歌台按钮填主题色，一眼能找到） */
+.icon-btn--stroke svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.topbar-tool:hover {
+  transform: translateY(-2px);
+}
+
+.topbar-tool--reel {
+  color: #fff;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 92%, #fff), var(--accent-deep));
+  border-color: transparent;
+  box-shadow: 0 8px 20px -6px rgba(var(--accent-rgb), 0.55);
+}
+
+.topbar-tool--reel:hover {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 94%, #fff), var(--accent-deep));
+  border-color: transparent;
+  box-shadow: 0 12px 24px -6px rgba(var(--accent-rgb), 0.68);
 }
 
 .icon-btn .icon-sun,
@@ -970,12 +997,19 @@ kbd {
   margin-bottom: 18px;
 }
 
-/* 进入独立海报墙页的入口按钮 */
+/* 首屏入口：进入海报墙 + 抽歌台 */
+.hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+}
+
 .wall-cta {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  margin-top: 16px;
   padding: 10px 16px;
   border-radius: 999px;
   background: var(--accent);
@@ -1006,6 +1040,47 @@ kbd {
 }
 
 .wall-cta:hover svg { transform: translateX(3px); }
+
+/* 抽歌台入口：描边胶囊，和粉色海报墙主按钮并排 */
+.reel-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 15px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(var(--shadow-rgb), 0.08);
+  transition: transform var(--dur-2) var(--ease), border-color var(--dur-2) var(--ease), color var(--dur-2) var(--ease), background-color var(--dur-2) var(--ease), box-shadow var(--dur-2) var(--ease);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.reel-cta svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.reel-cta:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+  box-shadow: 0 12px 26px -12px rgba(var(--accent-rgb), 0.55);
+}
+
+.reel-cta svg circle { fill: currentColor; stroke: none; }
 
 /* 点歌单曲目表：一行一首的轻量列表，和海报墙完全分开 */
 .tracklist {
@@ -1298,6 +1373,51 @@ kbd {
   /* 二级菜单是面板右侧滑出的浮层，不能被面板的滚动容器裁掉 */
   overflow: visible;
   max-height: none;
+}
+
+/* 菜单顶部快捷入口：搜索 / 抽歌台，手机端也能一步打开两个面板 */
+.nav-quick {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 4px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+.nav-quick__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+}
+
+.nav-quick__btn svg {
+  flex: 0 0 14px;
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.nav-quick__btn:hover {
+  background: var(--accent-soft);
+  color: var(--accent-deep);
 }
 
 /* 菜单项单行：图标 + 页名（灰色说明文字已去掉）。
@@ -2078,6 +2198,26 @@ html[data-page="wall"] .nav-option .nav-icon { stroke: rgba(248, 238, 244, 0.55)
 html[data-page="wall"] .nav-option.is-selected .nav-icon { stroke: var(--accent); }
 html[data-page="wall"] .nav-option__name { color: #f8eef4; }
 html[data-page="wall"] .nav-option.is-selected .nav-option__name { color: var(--accent); }
+
+html[data-page="wall"] .topbar-tool--reel {
+  color: #fff;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 92%, #fff), var(--accent-deep));
+  border-color: transparent;
+  box-shadow: 0 8px 22px -8px rgba(var(--accent-rgb), 0.75);
+}
+html[data-page="wall"] .topbar-tool--reel:hover {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 94%, #fff), var(--accent-deep));
+  border-color: transparent;
+}
+html[data-page="wall"] .nav-quick { border-bottom-color: rgba(255, 255, 255, 0.1); }
+html[data-page="wall"] .nav-quick__btn {
+  background: rgba(255, 255, 255, 0.07);
+  color: #f8eef4;
+}
+html[data-page="wall"] .nav-quick__btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--accent);
+}
 
 html[data-page="wall"] .nav-sub-toggle { color: rgba(248, 238, 244, 0.55); }
 html[data-page="wall"] .nav-sub-toggle:hover,
@@ -3810,13 +3950,17 @@ html.scene-transitioning {
   overflow: hidden;
 }
 
+/* ==========================================================================
+   Ctrl+K 搜索面板：只做搜索，专注的命令面板
+   ========================================================================== */
 .palette {
   position: fixed;
   inset: 0;
   z-index: 90;
-  display: grid;
-  place-items: center;
-  padding: 24px 20px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: clamp(72px, 13vh, 148px) 16px 24px;
   overflow: auto;
 }
 
@@ -3824,7 +3968,8 @@ html.scene-transitioning {
   position: fixed;
   inset: 0;
   background: rgba(30, 18, 28, 0.42);
-  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(7px);
+  backdrop-filter: blur(7px);
   animation: fadeIn var(--dur-1) var(--ease) both;
 }
 
@@ -3833,65 +3978,294 @@ html.scene-transitioning {
   to { opacity: 1; }
 }
 
-/* 聚合搜索 + 抽歌台：左边是 3D 电视舞台，右边是搜索 / 结果 */
 .palette__dialog {
   position: relative;
-  display: grid;
-  grid-template-columns: minmax(270px, 0.82fr) minmax(0, 1.18fr);
-  width: min(900px, 100%);
+  width: min(620px, 100%);
   overflow: hidden;
-  border-radius: 22px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  box-shadow: 0 34px 96px rgba(40, 20, 35, 0.32);
-  animation: popIn var(--dur-2) var(--ease) both;
+  border-radius: 20px;
+  border: 1px solid color-mix(in srgb, var(--accent) 17%, var(--border));
+  background: color-mix(in srgb, var(--surface) 95%, transparent);
+  -webkit-backdrop-filter: blur(22px) saturate(1.12);
+  backdrop-filter: blur(22px) saturate(1.12);
+  box-shadow:
+    0 36px 96px -26px rgba(var(--shadow-rgb), 0.55),
+    0 0 0 1px rgba(255, 255, 255, 0.05) inset;
+  animation: paletteIn 300ms var(--ease) both;
 }
 
-.palette__stage {
+@keyframes paletteIn {
+  from { opacity: 0; transform: translateY(-10px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ==========================================================================
+   抽歌台：独立的全屏抽选房间（3D 电视 + 摇一首 + CRT 抽选结果）
+   ========================================================================== */
+.reel-room {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(12px, 2.6vh, 28px) 16px;
+  overflow: auto;
+}
+
+.reel-room__backdrop {
+  position: fixed;
+  inset: 0;
+  background:
+    radial-gradient(62% 56% at 50% 42%, rgba(var(--accent-rgb), 0.16), transparent 70%),
+    rgba(24, 14, 22, 0.56);
+  -webkit-backdrop-filter: blur(10px) saturate(1.08);
+  backdrop-filter: blur(10px) saturate(1.08);
+  animation: fadeIn var(--dur-1) var(--ease) both;
+}
+
+.reel-room__dialog {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(620px, 100%);
+  margin: auto;
+  padding: clamp(14px, 1.8vw, 20px) clamp(16px, 3vw, 34px) clamp(16px, 2vw, 22px);
+  border-radius: 30px;
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--border));
+  background:
+    radial-gradient(104% 70% at 50% 38%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 66%),
+    radial-gradient(80% 60% at 50% 112%, color-mix(in srgb, var(--accent-2) 12%, transparent), transparent 70%),
+    linear-gradient(180deg, color-mix(in srgb, var(--surface) 94%, #fff), var(--surface));
+  box-shadow:
+    0 46px 120px -34px rgba(var(--shadow-rgb), 0.65),
+    0 22px 54px -22px color-mix(in srgb, var(--accent) 32%, transparent),
+    0 1px 0 rgba(255, 255, 255, 0.5) inset;
+  outline: none;
+  animation: reelRoomIn 360ms var(--ease) both;
+}
+
+.reel-room__dialog:focus { outline: none; }
+.reel-room__dialog:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 62%, transparent);
+  outline-offset: 4px;
+}
+
+@keyframes reelRoomIn {
+  from { opacity: 0; transform: translateY(16px) scale(0.965); }
+  to { opacity: 1; transform: none; }
+}
+
+.reel-room__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
+
+.reel-room__heading {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.reel-room__led {
+  flex: none;
+  align-self: center;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 0 rgba(var(--accent-rgb), 0.45), 0 0 10px rgba(var(--accent-rgb), 0.75);
+  animation: pulse 2.4s infinite;
+}
+
+.reel-room__title {
+  margin: 0;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+.reel-room__sub {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.22em;
+}
+
+.reel-room__close {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 7px 0 6px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+  transition: color var(--dur-1) var(--ease), background-color var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease);
+}
+
+.reel-room__close:hover {
+  color: var(--text);
+  background: var(--surface-2);
+  border-color: var(--border);
+}
+
+.reel-room__close kbd {
+  min-width: 0;
+  padding: 2px 5px;
+  border-radius: 5px;
+  font-size: 9px;
+  color: var(--muted);
+}
+
+.reel-room__close svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+}
+
+.reel-room__body {
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 18px 18px 16px;
-  border-right: 1px solid var(--border);
-  background:
-    radial-gradient(circle at 50% 44%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 62%),
-    color-mix(in srgb, var(--surface-2) 74%, var(--surface));
-  overflow: hidden;
-}
-
-.palette__stage .reel {
   width: 100%;
-  padding: 0;
-  transition: filter 300ms ease, transform 340ms var(--ease);
+  padding-top: 4px;
 }
 
-.palette__stage .tv {
-  width: clamp(224px, 24vw, 300px);
+.reel-room__dialog .reel {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+.reel-room__dialog .tv {
+  width: clamp(236px, min(38vw, 44vh), 420px);
   height: auto;
   aspect-ratio: 6 / 5;
   margin: 0 auto;
 }
 
-.palette__stage-hint {
-  margin: 0;
-  font-size: 11px;
-  line-height: 1.5;
-  color: var(--muted);
-  text-align: center;
-  transition: opacity 220ms ease;
+.reel-room__controls {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 2px;
 }
 
-.palette__stage-hint b {
-  margin-right: 6px;
-  color: var(--accent);
+.reel-spin {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 11px 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 94%, #fff), var(--accent-deep));
+  color: #fff;
+  font: inherit;
+  font-size: 13.5px;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  box-shadow:
+    0 16px 34px -14px rgba(var(--accent-rgb), 0.8),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transition: transform 240ms var(--ease), box-shadow 240ms ease, opacity 200ms ease;
+  -webkit-tap-highlight-color: transparent;
 }
 
-/* 抽选提示浮在浮层下方的空白处（不遮挡电视）；JS 按对话框底边与视口高度定位 top */
+.reel-spin svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.reel-spin kbd {
+  height: 22px;
+  min-width: 0;
+  padding: 3px 7px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(12, 8, 16, 0.24);
+  color: #fff;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.04em;
+}
+
+.reel-spin:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 20px 40px -14px rgba(var(--accent-rgb), 0.9),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+.reel-spin:active { transform: translateY(0) scale(0.98); }
+
+.reel-spin:disabled {
+  cursor: progress;
+  opacity: 0.86;
+  transform: none;
+}
+
+.reel-spin.is-spinning svg { animation: reelSpin 1.4s linear infinite; }
+
+@keyframes reelSpin {
+  to { transform: rotate(360deg); }
+}
+
+.reel-room__hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  color: var(--muted);
+  font-size: 10.5px;
+  line-height: 1.5;
+  letter-spacing: 0.06em;
+  text-align: center;
+}
+
+.reel-room__hint span { white-space: nowrap; }
+
+.reel-room__hint span + span::before {
+  content: "·";
+  margin: 0 7px;
+  opacity: 0.55;
+}
+
+/* 关闭 / 确认跳转：确认时 CRT 扫描线收束整个抽歌台 */
+.reel-room.is-closing,
+.reel-room.is-jumping { pointer-events: none; }
+
+.reel-room.is-closing .reel-room__backdrop { animation: paletteBackdropOut 200ms ease both; }
+.reel-room.is-closing .reel-room__dialog { animation: paletteDismiss 220ms cubic-bezier(0.4, 0, 0.2, 1) both; }
+.reel-room.is-jumping .reel-room__backdrop { animation: paletteJumpBackdrop 420ms ease both; }
+.reel-room.is-jumping .reel-room__dialog { animation: paletteJumpCollapse 420ms cubic-bezier(0.65, 0, 0.35, 1) both; }
+.reel-room.is-jumping .tv-prompt { animation: tvPromptCommit 420ms cubic-bezier(0.3, 0, 0.2, 1) both; }
+
 .tv-prompt {
   position: fixed;
   left: 50%;
@@ -4143,26 +4517,21 @@ html.scene-transitioning {
   min-width: 0;
 }
 
-/* 刚打开还没输入时只有搜索框：在右栏里垂直居中，和左边电视对齐 */
-.palette:not(.has-query) .palette__search {
-  justify-content: center;
-}
-
 .palette__input-wrap {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 18px 20px;
+  padding: 17px 20px;
+  transition: background-color 160ms ease;
 }
 
-/* 有输入/结果时才出现输入框下方的分隔线和结果区；刚打开时只有搜索框 */
 .palette.has-query .palette__input-wrap {
   border-bottom: 1px solid var(--border);
 }
 
 .palette__input-wrap svg {
-  width: 20px;
-  height: 20px;
+  width: 19px;
+  height: 19px;
   flex: none;
   fill: none;
   stroke: var(--accent);
@@ -4173,11 +4542,13 @@ html.scene-transitioning {
 .palette__input-wrap input {
   flex: 1;
   min-width: 0;
+  height: 26px;
   border: 0;
   background: transparent;
   color: var(--text);
   font-family: inherit;
-  font-size: 16px;
+  font-size: 16.5px;
+  font-weight: 500;
   outline: none;
 }
 
@@ -4185,7 +4556,6 @@ html.scene-transitioning {
   color: var(--muted);
 }
 
-/* 搜索框聚焦时给整条输入区一圈主题色内描边，不再框住里面的 input 文本 */
 .palette__input-wrap input:focus-visible {
   outline: none;
 }
@@ -4196,42 +4566,76 @@ html.scene-transitioning {
 }
 
 .palette__results {
-  max-height: min(44vh, 320px);
+  max-height: min(48vh, 380px);
   overflow: auto;
-  padding: 8px;
+  padding: 6px 8px 8px;
+  overscroll-behavior: contain;
 }
 
 .palette__group {
-  padding: 10px 12px 6px;
-  font-size: 11px;
-  letter-spacing: 0.12em;
+  padding: 8px 10px 6px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
   color: var(--muted);
 }
 
 .palette__item {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: 38px minmax(0, 1fr) auto auto;
   align-items: center;
-  gap: 12px;
+  gap: 11px;
   width: 100%;
-  padding: 12px 14px;
+  padding: 8px 10px;
   border: 0;
-  border-radius: 11px;
+  border-radius: 12px;
   background: transparent;
   color: var(--text);
   font-family: inherit;
   text-align: left;
   cursor: pointer;
+  transition: background-color 140ms ease;
+}
+
+.palette__item:hover {
+  background: var(--surface-2);
 }
 
 .palette__item.is-active {
   background: var(--accent-soft);
 }
 
+.palette__thumb {
+  position: relative;
+  display: block;
+  width: 38px;
+  height: 38px;
+  border-radius: 9px;
+  overflow: hidden;
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--accent) 46%, #fff),
+    color-mix(in srgb, var(--accent) 24%, #1c1420)
+  );
+  box-shadow: 0 4px 10px -4px rgba(var(--shadow-rgb), 0.35), 0 0 0 1px rgba(255, 255, 255, 0.08) inset;
+}
+
+.palette__thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.palette__main {
+  min-width: 0;
+}
+
 .palette__item-title {
   display: block;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 650;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -4239,9 +4643,12 @@ html.scene-transitioning {
 
 .palette__item-artist {
   display: block;
-  margin-top: 3px;
-  font-size: 12px;
+  margin-top: 2px;
+  font-size: 11.5px;
   color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .palette__lang {
@@ -4253,8 +4660,22 @@ html.scene-transitioning {
   white-space: nowrap;
 }
 
+.palette__item.is-active .palette__lang {
+  background: color-mix(in srgb, var(--surface) 62%, transparent);
+  color: var(--accent-deep);
+}
+
+.palette__count {
+  min-width: 18px;
+  text-align: right;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
 .palette__empty {
-  padding: 46px 20px;
+  padding: 42px 20px;
   text-align: center;
   font-size: 13px;
   color: var(--muted);
@@ -4262,11 +4683,19 @@ html.scene-transitioning {
 
 .palette__footer {
   display: flex;
-  gap: 18px;
-  padding: 12px 20px;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 18px;
   border-top: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface-2) 52%, transparent);
   font-size: 11px;
   color: var(--muted);
+}
+
+.palette__footer span {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
 }
 
 .palette__footer kbd,
@@ -4293,19 +4722,10 @@ html.scene-transitioning {
   to { opacity: 1; }
 }
 
-/* 关闭浮层：普通关闭轻收，确认跳转时压成 CRT 扫描线再收束 */
-.palette.is-closing,
-.palette.is-jumping {
-  pointer-events: none;
-}
-
-.palette.is-closing .palette__backdrop {
-  animation: paletteBackdropOut 220ms ease both;
-}
-
-.palette.is-closing .palette__dialog {
-  animation: paletteDismiss 240ms cubic-bezier(0.4, 0, 0.2, 1) both;
-}
+/* 关闭搜索面板：轻收；确认跳转的 CRT 收束动画归抽歌台 */
+.palette.is-closing { pointer-events: none; }
+.palette.is-closing .palette__backdrop { animation: paletteBackdropOut 200ms ease both; }
+.palette.is-closing .palette__dialog { animation: paletteDismiss 220ms cubic-bezier(0.4, 0, 0.2, 1) both; }
 
 @keyframes paletteBackdropOut {
   from { opacity: 1; }
@@ -4315,18 +4735,6 @@ html.scene-transitioning {
 @keyframes paletteDismiss {
   from { opacity: 1; transform: none; }
   to { opacity: 0; transform: translateY(10px) scale(0.965); }
-}
-
-.palette.is-jumping .palette__backdrop {
-  animation: paletteJumpBackdrop 420ms ease both;
-}
-
-.palette.is-jumping .palette__dialog {
-  animation: paletteJumpCollapse 420ms cubic-bezier(0.65, 0, 0.35, 1) both;
-}
-
-.palette.is-jumping .tv-prompt {
-  animation: tvPromptCommit 420ms cubic-bezier(0.3, 0, 0.2, 1) both;
 }
 
 @keyframes paletteJumpBackdrop {
@@ -4927,6 +5335,7 @@ html[data-theme="rhine"] {
 :where(html[data-theme="rhine"]) .dropdown__panel,
 :where(html[data-theme="rhine"]) .theme-menu__panel,
 :where(html[data-theme="rhine"]) .palette__dialog,
+:where(html[data-theme="rhine"]) .reel-room__dialog,
 :where(html[data-theme="rhine"]) .reel {
   border-radius: 4px;
 }
@@ -5118,7 +5527,8 @@ html[data-theme="p5"] .stage__poses {
 :where(html[data-theme="p5"]) .dropdown__trigger,
 :where(html[data-theme="p5"]) .dropdown__panel,
 :where(html[data-theme="p5"]) .theme-menu__panel,
-:where(html[data-theme="p5"]) .palette__dialog {
+:where(html[data-theme="p5"]) .palette__dialog,
+:where(html[data-theme="p5"]) .reel-room__dialog {
   border-radius: 0;
   clip-path: polygon(
     0 0,
@@ -5198,6 +5608,8 @@ html[data-theme="p5"] .stage__poses {
     padding: 12px 16px;
   }
   .topbar__note { display: none; }
+  /* 窄屏顶栏放不下额外两个工具图标：改由导航快捷入口与首屏按钮进入 */
+  .topbar-tool { display: none; }
 
   .progress__head {
     width: 22px;
@@ -5376,9 +5788,16 @@ html[data-theme="p5"] .stage__poses {
     font-size: 13px;
   }
 
-  .wall-cta {
+  .hero__actions {
     margin-top: 14px;
+    gap: 8px;
+  }
+  .wall-cta {
     padding: 9px 14px;
+    font-size: 12px;
+  }
+  .reel-cta {
+    padding: 9px 13px;
     font-size: 12px;
   }
 
@@ -5464,27 +5883,48 @@ html[data-theme="p5"] .stage__poses {
   }
 }
 
-/* 手机窄屏：浮层收成单栏。还没输入时抽歌台叠在搜索框上方（电视照常可玩），
-   一开始输入就让位给搜索结果，避免结果区被挤出屏幕 */
+/* 手机窄屏：搜索面板贴顶收窄；抽歌台电视缩到一屏放得下（含下方的 CRT 结果牌） */
 @media (max-width: 760px) {
   .palette {
-    place-items: start center;
-    padding: 7vh 16px 16px;
+    padding: 10vh 12px 16px;
   }
   .palette__dialog {
-    grid-template-columns: minmax(0, 1fr);
-    width: min(600px, 100%);
+    width: 100%;
     border-radius: 18px;
   }
-  .palette__stage {
-    padding: 10px 14px 12px;
-    border-right: 0;
-    border-bottom: 1px solid var(--border);
+  .palette__input-wrap {
+    padding: 14px 15px;
+    gap: 10px;
   }
-  .palette__stage .tv { width: min(230px, 62vw); }
-  .palette.has-query .palette__stage { display: none; }
-  .palette:not(.has-query) .palette__search { justify-content: flex-start; }
-  .palette__results { max-height: min(50vh, 420px); }
+  .palette__input-wrap input { font-size: 16px; }
+  .palette__results {
+    max-height: min(52vh, 420px);
+    padding: 6px;
+  }
+  .palette__item {
+    grid-template-columns: 36px minmax(0, 1fr) auto auto;
+    gap: 9px;
+    padding: 8px;
+  }
+  .palette__thumb { width: 36px; height: 36px; border-radius: 8px; }
+  .palette__footer { padding: 10px 14px; gap: 12px; }
+
+  .reel-room { padding: 10px 12px; }
+  .reel-room__dialog {
+    width: 100%;
+    padding: 14px 16px 16px;
+    border-radius: 24px;
+  }
+  .reel-room__dialog .tv { width: min(72vw, 40vh, 300px); }
+  .reel-room__controls { gap: 8px; }
+  .reel-spin {
+    height: 42px;
+    padding: 0 18px;
+    font-size: 13px;
+  }
+  .reel-spin kbd { display: none; }
+  .reel-room__hint { font-size: 10px; }
+  .reel-room__sub { display: none; }
 }
 
 /* 触屏没有 hover：去掉鼠标态的外扩与提亮，改成按压反馈，复制键常驻可见 */

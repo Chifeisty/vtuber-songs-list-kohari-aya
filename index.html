@@ -7,7 +7,7 @@
   <title>小针彩 · 点歌单</title>
   <link rel="icon" type="image/png" sizes="40x40" href="assets/favicon.png">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=20261217k">
+  <link rel="stylesheet" href="styles.css?v=20261217l">
   <script type="importmap">
   {
     "imports": {
@@ -44,12 +44,28 @@
           <svg class="dropdown__chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
         </button>
         <div class="dropdown__panel" hidden>
+          <div class="nav-quick" role="group" aria-label="快捷工具">
+            <button class="nav-quick__btn" id="navSearchBtn" type="button" data-open-search aria-label="搜索歌单" title="搜索歌单 (Ctrl+K)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
+              <span>搜索</span>
+            </button>
+            <button class="nav-quick__btn" id="navReelBtn" type="button" data-open-reel aria-label="打开抽歌台" title="抽歌台 (Ctrl+Shift+K)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6.4" width="18" height="12.2" rx="2.6"/><path d="m8.4 3.3 3.6 3 3.6-3"/><path d="M10.3 10.4 14.6 12.5 10.3 14.6Z"/></svg>
+              <span>抽歌台</span>
+            </button>
+          </div>
           <div class="dropdown__options" role="listbox" data-role="options"></div>
         </div>
       </div>
     </div>
     <div class="topbar__right">
       <span class="topbar__note">非官方粉丝项目</span>
+      <button class="icon-btn icon-btn--stroke topbar-tool" id="topbarSearchBtn" type="button" data-open-search aria-label="搜索歌单" title="搜索歌单 (Ctrl+K)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
+      </button>
+      <button class="icon-btn icon-btn--stroke topbar-tool topbar-tool--reel" id="topbarReelBtn" type="button" data-open-reel aria-label="打开抽歌台" title="抽歌台 (Ctrl+Shift+K)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6.4" width="18" height="12.2" rx="2.6"/><path d="m8.4 3.3 3.6 3 3.6-3"/><path d="M10.3 10.4 14.6 12.5 10.3 14.6Z"/><circle cx="17.1" cy="15.2" r=".85" fill="currentColor" stroke="none"/></svg>
+      </button>
       <button class="icon-btn" id="sceneToggle" type="button" aria-pressed="true" aria-label="转场动画" title="转场动画：已开启">
         <svg class="icon-scene" viewBox="0 0 24 24" aria-hidden="true">
           <rect x="3.1" y="5" width="17.8" height="14" rx="3.2"/>
@@ -124,13 +140,19 @@
             <span class="pill pill--sample" id="samplePill" hidden>示例数据</span>
           </div>
           <p class="hero__hint reveal" style="--i:4">
-            <span class="hint--pointer">按 <kbd>Ctrl</kbd> + <kbd>K</kbd> 搜索 / 抽歌 · 点击曲目复制歌名</span>
-            <span class="hint--touch">点击曲目复制歌名 · <button class="hint__open" id="openPaletteBtn" type="button">搜索 / 抽歌</button></span>
+            <span class="hint--pointer">按 <kbd>Ctrl</kbd> + <kbd>K</kbd> 搜索 · <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>K</kbd> 抽歌 · 点击曲目复制</span>
+            <span class="hint--touch">点击曲目复制歌名 · <button class="hint__open" id="openPaletteBtn" type="button">搜索</button> · <button class="hint__open" id="openReelBtnInline" type="button" data-open-reel>抽歌台</button></span>
           </p>
-          <a class="wall-cta reveal" style="--i:5" href="?page=wall" data-page-link="wall">
-            <span>进入海报墙</span>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M12 6l6 6-6 6"/></svg>
-          </a>
+          <div class="hero__actions reveal" style="--i:5">
+            <a class="wall-cta" href="?page=wall" data-page-link="wall">
+              <span>进入海报墙</span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M12 6l6 6-6 6"/></svg>
+            </a>
+            <button class="reel-cta" id="heroReelBtn" type="button" data-open-reel title="抽歌台 (Ctrl+Shift+K)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6.4" width="18" height="12.2" rx="2.6"/><path d="m8.4 3.3 3.6 3 3.6-3"/><path d="M10.3 10.4 14.6 12.5 10.3 14.6Z"/><circle cx="17.1" cy="15.2" r=".85" fill="currentColor" stroke="none"/></svg>
+              <span>抽歌台</span>
+            </button>
+          </div>
         </div>
       </header>
 
@@ -196,7 +218,7 @@
     <section class="view view--wall" id="viewWall" data-view="wall" hidden>
       <section class="wall" id="wallPanelInfinite" data-rail aria-label="无限海报墙">
         <div class="list" id="list" aria-live="polite"></div>
-        <p class="wall__hint" id="wallHint" hidden>按住拖拽 · 无限漫游 · Ctrl+K 搜索抽歌</p>
+        <p class="wall__hint" id="wallHint" hidden>按住拖拽 · 无限漫游 · Ctrl+K 搜歌</p>
       </section>
 
       <section class="wall-ring" id="ringPanel" hidden aria-label="唱片环">
@@ -375,24 +397,10 @@
     <span>代表色 #FE688D</span>
   </footer>
 
+  <!-- Ctrl+K 只做搜索：专注的命令面板，不和抽歌台互相拖后腿 -->
   <div class="palette" id="palette" hidden>
     <div class="palette__backdrop" data-close></div>
-    <div class="palette__dialog" role="dialog" aria-modal="true" aria-label="聚合搜索与抽歌台">
-      <!-- 抽歌台：three.js 真 3D 电视，可拖拽旋转；点旋钮抽歌，点屏幕复制结果。
-           放在 Ctrl+K 浮层里，和搜索并排，主页面只剩一整面海报墙。 -->
-      <div class="palette__stage">
-        <section class="reel" id="reel" aria-label="随机抽一首歌">
-          <div class="tv" id="tv">
-            <canvas class="tv__canvas" id="tvCanvas" aria-label="可拖拽旋转的复古电视"></canvas>
-            <button class="sr-only" id="reelBtn" type="button" aria-label="摇一首，随机选歌">摇</button>
-            <div class="tv__screen" id="reelWindow" aria-hidden="true">
-              <div class="reel__track" id="reelTrack"></div>
-            </div>
-          </div>
-          <p class="sr-only" id="reelLive" aria-live="polite"></p>
-        </section>
-        <p class="palette__stage-hint"><b>抽歌台</b>拖动旋转 · 点旋钮摇一首 · 点屏幕复制</p>
-      </div>
+    <div class="palette__dialog" role="dialog" aria-modal="true" aria-label="搜索歌单">
       <div class="palette__search">
         <div class="palette__input-wrap">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
@@ -406,8 +414,46 @@
         </div>
       </div>
     </div>
+  </div>
 
-    <!-- 抽中后浮在浮层下方空白处的提示：不遮住电视机，确认后收起面板并把镜头飞到封面 -->
+  <!-- 抽歌台：独立的全屏抽选房间。three.js 真 3D 电视可拖拽旋转，点旋钮 / 按钮摇一首，
+       点屏幕复制结果；抽选结果以 CRT 提示牌弹在房间下方，不遮挡电视 -->
+  <div class="reel-room" id="tvRoom" hidden>
+    <div class="reel-room__backdrop" data-reel-close></div>
+    <section class="reel-room__dialog" id="reelRoomDialog" role="dialog" aria-modal="true" aria-label="抽歌台" tabindex="-1">
+      <header class="reel-room__head">
+        <div class="reel-room__heading">
+          <span class="reel-room__led" aria-hidden="true"></span>
+          <h2 class="reel-room__title">抽歌台</h2>
+          <span class="reel-room__sub" aria-hidden="true">LUCKY DRAW</span>
+        </div>
+        <button class="reel-room__close" id="tvRoomClose" type="button" aria-label="关闭抽歌台" title="关闭 (Esc)">
+          <kbd>Esc</kbd>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 6.5 11 11M17.5 6.5l-11 11"/></svg>
+        </button>
+      </header>
+      <div class="reel-room__body">
+        <section class="reel" id="reel" aria-label="随机抽一首歌">
+          <div class="tv" id="tv">
+            <canvas class="tv__canvas" id="tvCanvas" aria-label="可拖拽旋转的复古电视"></canvas>
+            <div class="tv__screen" id="reelWindow" aria-hidden="true">
+              <div class="reel__track" id="reelTrack"></div>
+            </div>
+          </div>
+          <p class="sr-only" id="reelLive" aria-live="polite"></p>
+        </section>
+        <div class="reel-room__controls">
+          <button class="reel-spin" id="reelBtn" type="button" aria-label="摇一首，随机选歌">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7h3l10 10h4"/><path d="M3.5 17h3l2.2-2.2M12.3 9.2 14.5 7h6"/><path d="m17.5 4 3 3-3 3M17.5 14l3 3-3 3"/></svg>
+            <span id="reelBtnLabel">摇一首</span>
+            <kbd>空格</kbd>
+          </button>
+          <p class="reel-room__hint"><span>拖动旋转电视</span><span>点旋钮也能摇</span><span>点屏幕复制歌名</span></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 抽选结果：弹在抽歌台下方（不遮电视），确认后 CRT 收束再飞向墙上的封面 -->
     <div class="tv-prompt" id="tvPrompt" role="dialog" aria-label="抽选结果" hidden>
       <span class="tv-prompt__scan" aria-hidden="true"></span>
       <div class="tv-prompt__top">
@@ -421,7 +467,7 @@
           <span>跳转到这首歌的封面</span>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M12 6l6 6-6 6"/></svg>
         </span>
-        <span class="tv-prompt__note">确认后面板收起，镜头定位到这张封面</span>
+        <span class="tv-prompt__note">确认后抽歌台收束，镜头定位到这张封面</span>
       </button>
     </div>
   </div>
@@ -441,9 +487,9 @@
     <img src="assets/memes/gan-ma.png" alt="">
   </button>
 
-  <script src="data/pinyin.js?v=20261217k"></script>
-  <script src="data/streamer.js?v=20261217k"></script>
-  <script src="app.js?v=20261217k"></script>
-  <script type="module" src="tv3d.js?v=20261217k"></script>
+  <script src="data/pinyin.js?v=20261217l"></script>
+  <script src="data/streamer.js?v=20261217l"></script>
+  <script src="app.js?v=20261217l"></script>
+  <script type="module" src="tv3d.js?v=20261217l"></script>
 </body>
 </html>
