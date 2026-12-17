@@ -1295,6 +1295,9 @@ kbd {
 .dropdown--nav .dropdown__panel {
   min-width: 224px;
   padding: 6px;
+  /* 二级菜单是面板右侧滑出的浮层，不能被面板的滚动容器裁掉 */
+  overflow: visible;
+  max-height: none;
 }
 
 /* 菜单项单行：图标 + 页名（灰色说明文字已去掉）。
@@ -1328,14 +1331,106 @@ kbd {
   color: var(--accent);
 }
 
-/* 「海报墙」的二级菜单：竖线 + 缩进的三种陈列方式 */
+/* 「海报墙」这一组：一级项右侧带展开箭头，二级菜单默认隐藏 */
+.nav-group { position: relative; }
+
+.nav-option--parent { padding-right: 38px; }
+
+.nav-sub-toggle {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color var(--dur-1) var(--ease), background-color var(--dur-1) var(--ease);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.nav-sub-toggle svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 220ms var(--ease);
+}
+
+.nav-sub-toggle:hover {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--accent-deep);
+}
+
+.nav-group:hover > .nav-sub-toggle,
+.nav-group:focus-within > .nav-sub-toggle { color: var(--accent-deep); }
+
+.nav-group.is-sub-open > .nav-sub-toggle {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent-deep);
+}
+
+.nav-group.is-sub-open > .nav-sub-toggle svg { transform: rotate(90deg); }
+
+/* 二级菜单：桌面悬停 / 键盘聚焦一级项时从右侧滑出 */
 .nav-sub {
+  position: absolute;
+  left: calc(100% + 14px);
+  top: -7px;
+  z-index: 60;
   display: flex;
   flex-direction: column;
-  gap: 1px;
-  margin: 0 0 4px 17px;
-  padding: 1px 0 2px 12px;
-  border-left: 1px solid color-mix(in srgb, var(--text) 14%, transparent);
+  gap: 2px;
+  width: 152px;
+  padding: 6px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(-6px);
+  transition: opacity 150ms ease, transform 220ms var(--ease), visibility 0s linear 200ms;
+  pointer-events: none;
+}
+
+/* 一级项与二级面板之间的隐形桥：指针横跨缝隙时不断 hover */
+.nav-sub::before {
+  content: "";
+  position: absolute;
+  left: -18px;
+  top: 0;
+  width: 18px;
+  height: 100%;
+}
+
+@media (hover: hover) and (min-width: 761px) {
+  .nav-group:hover > .nav-sub,
+  .nav-group:focus-within > .nav-sub {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition: opacity 150ms ease, transform 220ms var(--ease), visibility 0s;
+    pointer-events: auto;
+  }
+  .nav-group:hover > .nav-sub-toggle svg { transform: rotate(90deg); }
+}
+
+.nav-group.is-sub-open > .nav-sub {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition: opacity 150ms ease, transform 220ms var(--ease), visibility 0s;
+  pointer-events: auto;
 }
 
 .nav-sub__option {
@@ -1343,7 +1438,7 @@ kbd {
   align-items: center;
   gap: 8px;
   width: 100%;
-  padding: 7px 9px;
+  padding: 8px 9px;
   border: 0;
   border-radius: 9px;
   background: transparent;
@@ -1984,7 +2079,19 @@ html[data-page="wall"] .nav-option.is-selected .nav-icon { stroke: var(--accent)
 html[data-page="wall"] .nav-option__name { color: #f8eef4; }
 html[data-page="wall"] .nav-option.is-selected .nav-option__name { color: var(--accent); }
 
-html[data-page="wall"] .nav-sub { border-left-color: rgba(255, 255, 255, 0.16); }
+html[data-page="wall"] .nav-sub-toggle { color: rgba(248, 238, 244, 0.55); }
+html[data-page="wall"] .nav-sub-toggle:hover,
+html[data-page="wall"] .nav-group:hover > .nav-sub-toggle,
+html[data-page="wall"] .nav-group:focus-within > .nav-sub-toggle,
+html[data-page="wall"] .nav-group.is-sub-open > .nav-sub-toggle {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--accent);
+}
+html[data-page="wall"] .nav-sub {
+  background: rgba(20, 15, 27, 0.96);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 26px 64px rgba(0, 0, 0, 0.55);
+}
 html[data-page="wall"] .nav-sub__option { color: rgba(248, 238, 244, 0.58); }
 html[data-page="wall"] .nav-sub__option:hover { background: rgba(255, 255, 255, 0.08); color: #f8eef4; }
 html[data-page="wall"] .nav-sub__option.is-selected {
@@ -3014,8 +3121,8 @@ html[data-page="wall"][data-wall-display="ring"] {
   position: relative;
   max-width: 1440px;
   margin: 0 auto;
-  /* 底部多留一段暗底，抽中最后几张时也能滚到屏幕正中 */
-  padding: clamp(28px, 4vw, 48px) var(--col-pad) clamp(220px, 26vh, 320px);
+  /* 不放标题 / 导语，进来直接就是相纸；底部多留一段暗底，抽中最后几张也能滚到屏幕正中 */
+  padding: clamp(24px, 3vw, 38px) var(--col-pad) clamp(220px, 26vh, 320px);
   color: #f8eef4;
 }
 
@@ -3037,91 +3144,6 @@ html[data-page="wall"][data-wall-display="ring"] {
   opacity: 1 !important;
   translate: none !important;
   transition: none !important;
-}
-
-/* 开头：手账封面 */
-.col-head {
-  position: relative;
-  margin-bottom: clamp(38px, 5vw, 70px);
-  padding-top: clamp(2px, 0.6vw, 8px);
-}
-
-.col-head__ghost {
-  position: absolute;
-  left: -2.4%;
-  top: -0.36em;
-  z-index: 0;
-  font-family: var(--col-serif);
-  font-style: italic;
-  font-weight: 700;
-  font-size: clamp(88px, 17vw, 244px);
-  line-height: 0.82;
-  letter-spacing: -0.05em;
-  color: transparent;
-  -webkit-text-stroke: 1px rgba(248, 238, 244, 0.085);
-  white-space: nowrap;
-  pointer-events: none;
-  user-select: none;
-}
-
-.col-head__kicker {
-  position: relative;
-  z-index: 1;
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0;
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  color: rgba(248, 238, 244, 0.56);
-}
-
-.col-head__kicker i {
-  width: 22px;
-  height: 2px;
-  background: var(--wall-accent);
-}
-
-.col-head__title {
-  position: relative;
-  z-index: 1;
-  margin: clamp(14px, 1.8vw, 22px) 0 0;
-  color: #f8eef4;
-  font-size: clamp(38px, 5.4vw, 82px);
-  font-weight: 900;
-  line-height: 1.03;
-  letter-spacing: -0.04em;
-}
-
-.col-head__title em {
-  padding-right: 0.05em;
-  color: var(--wall-accent);
-  font-family: var(--col-serif);
-  font-style: italic;
-  font-weight: 500;
-  letter-spacing: -0.02em;
-}
-
-.col-head__hint {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: clamp(12px, 1.6vw, 18px) 0 0;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.14em;
-  color: rgba(248, 238, 244, 0.42);
-}
-
-.col-head__hint i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--wall-accent);
 }
 
 /* 每一组拼贴 */
@@ -3413,18 +3435,6 @@ html[data-page="wall"][data-wall-display="ring"] {
   filter: brightness(0.72) saturate(0.9);
 }
 
-/* 结尾小字 */
-.col-end {
-  margin: clamp(8px, 1.6vw, 18px) 0 0;
-  padding-top: clamp(16px, 2vw, 24px);
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
-  color: rgba(248, 238, 244, 0.34);
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  letter-spacing: 0.16em;
-  text-align: center;
-}
-
 /* ---------- 窄屏：唱片环缩放 + 拼贴墙改三套手机版式 ---------- */
 @media (max-width: 760px) {
   /* 唱片环 */
@@ -3452,15 +3462,40 @@ html[data-page="wall"][data-wall-display="ring"] {
   .ring-meta__copy span { font-size: 11px; }
   .ring-meta__tip { display: none; }
 
+  /* 导航二级菜单：窄屏 / 触屏不飞出，点箭头后在面板内联展开 */
+  .nav-option--parent { padding-right: 36px; }
+  .nav-sub-toggle { right: 2px; width: 32px; height: 32px; }
+  .nav-sub {
+    position: static;
+    display: none;
+    width: auto;
+    margin: 2px 0 4px 17px;
+    padding: 2px 0 2px 12px;
+    border: 0;
+    border-left: 1px solid color-mix(in srgb, var(--text) 14%, transparent);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition: none;
+    pointer-events: auto;
+  }
+  .nav-sub::before { display: none; }
+  .nav-group.is-sub-open > .nav-sub { display: flex; }
+  html[data-page="wall"] .nav-sub {
+    border-left-color: rgba(255, 255, 255, 0.16);
+    background: transparent;
+    box-shadow: none;
+  }
+  .nav-sub__option { padding: 8px 9px; }
+
   /* 叠印拼贴 */
   .collage {
     --col-pad: 16px;
-    padding: 22px 16px max(220px, 26vh);
+    padding: 26px 16px max(220px, 26vh);
   }
-  .col-head { margin-bottom: 30px; }
-  .col-head__ghost { top: 20px; left: -10px; font-size: 28vw; }
-  .col-head__title { font-size: clamp(34px, 10.4vw, 46px); }
-  .col-head__hint { font-size: 9px; letter-spacing: 0.08em; }
   .col-sheet {
     height: 470px;
     margin-bottom: 44px;
@@ -3494,7 +3529,6 @@ html[data-page="wall"][data-wall-display="ring"] {
   .col-cap small { font-size: 10px; }
   .col-tape { top: -10px; width: 58px; height: 18px; margin-left: -29px; }
   .col-item--4 .col-tape { width: 50px; margin-left: -25px; }
-  .col-end { font-size: 8px; letter-spacing: 0.08em; line-height: 1.8; }
 }
 
 @media (prefers-reduced-motion: reduce) {

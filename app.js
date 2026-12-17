@@ -2367,15 +2367,6 @@
     });
   }
 
-  function collageMasthead(total) {
-    return '<header class="col-head">' +
-      '<span class="col-head__ghost" aria-hidden="true" data-col-speed="-0.12">Scrapbook</span>' +
-      '<p class="col-head__kicker col-rv" style="--d:0"><i aria-hidden="true"></i>Pinned &amp; Pasted · 叠印拼贴</p>' +
-      '<h2 class="col-head__title col-rv" style="--d:1">把 ' + total + " 张封面<br><em>叠</em>在一起看。</h2>" +
-      '<p class="col-head__hint col-rv" style="--d:2"><i aria-hidden="true"></i>点击任意相纸复制歌名 · 悬停抬起压到最上面</p>' +
-    "</header>";
-  }
-
   function colArtHTML(song, idx) {
     var img = song.cover
       ? '<img class="col-img" src="' + colEsc(song.cover) + '" alt="" loading="' + (idx < 10 ? "eager" : "lazy") + '" decoding="async" draggable="false">'
@@ -2425,7 +2416,8 @@
   function buildCollageHTML() {
     var total = data.songs.length;
     if (!total) return "";
-    var parts = [collageMasthead(total)];
+    /* 不放标题 / 导语，进来直接就是相纸拼贴墙 */
+    var parts = [];
     var variants = ["a", "b", "c"];
     var perSheet = 4;
     var sheetCount = Math.ceil(total / perSheet);
@@ -2434,7 +2426,6 @@
       for (var j = s * perSheet; j < Math.min(total, (s + 1) * perSheet); j++) indices.push(j);
       parts.push(collageSheetHTML(s, variants[s % variants.length], indices));
     }
-    parts.push('<p class="col-end col-rv" aria-hidden="true">' + total + " CUTS · PINNED &amp; PASTED · CLICK ANY PRINT TO COPY · CTRL+K TO SHUFFLE</p>");
     return parts.join("");
   }
 
@@ -3295,32 +3286,61 @@
         navTrigger.focus();
         setPage(id, { push: true });
       });
-      navOptionsEl.appendChild(button);
 
-      /* 海报墙的二级菜单：三种陈列方式 */
-      if (id === "wall") {
-        var sub = document.createElement("div");
-        sub.className = "nav-sub";
-        sub.setAttribute("role", "group");
-        sub.setAttribute("aria-label", "海报墙陈列方式");
-        WALL_DISPLAYS.forEach(function (mode) {
-          var subBtn = document.createElement("button");
-          subBtn.type = "button";
-          var selected = currentPage === "wall" && wallDisplay === mode;
-          subBtn.className = "nav-sub__option" + (selected ? " is-selected" : "");
-          subBtn.setAttribute("role", "option");
-          subBtn.setAttribute("aria-selected", selected ? "true" : "false");
-          subBtn.dataset.wallMode = mode;
-          subBtn.innerHTML = WALL_MODE_ICONS[mode] + "<span>" + WALL_MODE_LABELS[mode] + "</span>";
-          subBtn.addEventListener("click", function () {
-            closeNav();
-            navTrigger.focus();
-            goToWallMode(mode);
-          });
-          sub.appendChild(subBtn);
-        });
-        navOptionsEl.appendChild(sub);
+      if (id !== "wall") {
+        navOptionsEl.appendChild(button);
+        return;
       }
+
+      /* 海报墙的二级菜单：桌面悬停 / 键盘聚焦一级项才从右侧滑出；触屏点箭头展开 */
+      var group = document.createElement("div");
+      group.className = "nav-group";
+      button.classList.add("nav-option--parent");
+      button.setAttribute("aria-haspopup", "true");
+      button.setAttribute("aria-expanded", "false");
+
+      var toggle = document.createElement("button");
+      toggle.type = "button";
+      toggle.className = "nav-sub-toggle";
+      toggle.setAttribute("aria-label", "展开海报墙陈列方式");
+      toggle.setAttribute("aria-expanded", "false");
+      toggle.innerHTML = '<svg class="nav-option__chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
+
+      var sub = document.createElement("div");
+      sub.className = "nav-sub";
+      sub.setAttribute("role", "group");
+      sub.setAttribute("aria-label", "海报墙陈列方式");
+      WALL_DISPLAYS.forEach(function (mode) {
+        var subBtn = document.createElement("button");
+        subBtn.type = "button";
+        var selected = currentPage === "wall" && wallDisplay === mode;
+        subBtn.className = "nav-sub__option" + (selected ? " is-selected" : "");
+        subBtn.setAttribute("role", "option");
+        subBtn.setAttribute("aria-selected", selected ? "true" : "false");
+        subBtn.dataset.wallMode = mode;
+        subBtn.innerHTML = WALL_MODE_ICONS[mode] + "<span>" + WALL_MODE_LABELS[mode] + "</span>";
+        subBtn.addEventListener("click", function () {
+          closeNav();
+          navTrigger.focus();
+          goToWallMode(mode);
+        });
+        sub.appendChild(subBtn);
+      });
+
+      function setSubOpen(open) {
+        group.classList.toggle("is-sub-open", open);
+        toggle.setAttribute("aria-expanded", open ? "true" : "false");
+        button.setAttribute("aria-expanded", open ? "true" : "false");
+      }
+      toggle.addEventListener("click", function (event) {
+        event.stopPropagation();
+        setSubOpen(!group.classList.contains("is-sub-open"));
+      });
+
+      group.appendChild(button);
+      group.appendChild(toggle);
+      group.appendChild(sub);
+      navOptionsEl.appendChild(group);
     });
   }
 
