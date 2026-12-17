@@ -924,8 +924,8 @@ kbd {
 
 /* 歌单页首屏：只负责把站点讲清楚，不再兼当立绘舞台。
    立绘那三屏滚动搬到「炸虾是GOAT」之后，进站第一眼就能看见搜索框。 */
-/* 歌单页头部：左边是标题，右边是说明、统计和快捷键提示；没有独立色块，
-   和下面的搜索、海报共用同一张墙面底 */
+/* 歌单页头部：左边是标题，右边是说明、统计、快捷键提示与进入海报墙的入口；
+   点歌单保持亮色主题界面，海报墙是单独的全屏暗色页面 */
 .songhero {
   max-width: 1100px;
   margin: 0 auto;
@@ -968,6 +968,203 @@ kbd {
   align-items: center;
   justify-content: space-between;
   margin-bottom: 18px;
+}
+
+/* 进入独立海报墙页的入口按钮 */
+.wall-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-decoration: none;
+  box-shadow: 0 10px 24px rgba(var(--accent-rgb), 0.24);
+  transition: transform var(--dur-2) var(--ease), box-shadow var(--dur-2) var(--ease), background-color var(--dur-2) var(--ease);
+}
+
+.wall-cta svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform var(--dur-2) var(--ease);
+}
+
+.wall-cta:hover {
+  transform: translateY(-2px);
+  background: var(--accent-deep);
+  box-shadow: 0 14px 30px rgba(var(--accent-rgb), 0.32);
+}
+
+.wall-cta:hover svg { transform: translateX(3px); }
+
+/* 点歌单曲目表：一行一首的轻量列表，和海报墙完全分开 */
+.tracklist {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: clamp(36px, 5vw, 64px);
+}
+
+.track {
+  display: grid;
+  grid-template-columns: 28px 46px minmax(0, 1fr) auto 30px;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 9px 12px 9px 8px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(var(--shadow-rgb), 0.04);
+  transition: transform 180ms var(--ease), border-color var(--dur-2) var(--ease), background-color var(--dur-2) var(--ease), box-shadow var(--dur-2) var(--ease);
+}
+
+.track:hover,
+.track:focus-visible {
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--accent) 58%, var(--border));
+  background: var(--surface);
+  box-shadow: 0 12px 26px rgba(var(--shadow-rgb), 0.12);
+}
+
+.track.is-copied {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.track__index {
+  color: var(--muted);
+  font: 11px var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.track__cover-wrap {
+  position: relative;
+  width: 46px;
+  height: 46px;
+  border-radius: 8px;
+  overflow: hidden;
+  flex: none;
+  background: var(--surface-2);
+}
+
+.track__cover {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.track__cover-wrap.is-fallback::after {
+  content: "♪";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  font-size: 18px;
+}
+
+.track__main {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.track__title {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.track__artist {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.track__tag {
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 10.5px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.track__copy {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  color: var(--muted);
+  opacity: 0.6;
+  transition: opacity var(--dur-2) var(--ease), color var(--dur-2) var(--ease), transform var(--dur-2) var(--ease);
+}
+
+.track:hover .track__copy,
+.track:focus-visible .track__copy,
+.track.is-copied .track__copy {
+  opacity: 1;
+  color: var(--accent-deep);
+}
+
+.track__copy svg {
+  grid-area: 1 / 1;
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: opacity var(--dur-1) var(--ease), transform var(--dur-2) var(--ease);
+}
+
+.track__copy .track__done-icon {
+  opacity: 0;
+  stroke-width: 2.3;
+  transform: scale(0.5) rotate(-12deg);
+}
+
+.track.is-copied .track__copy-icon {
+  opacity: 0;
+  transform: scale(0.6);
+}
+
+.track.is-copied .track__done-icon {
+  opacity: 1;
+  transform: scale(1) rotate(0);
+}
+
+.board > .empty {
+  margin-bottom: clamp(36px, 5vw, 64px);
 }
 
 .search {
@@ -1078,6 +1275,7 @@ kbd {
 }
 
 .dropdown--nav[data-page="songs"] .nav-icon--songs,
+.dropdown--nav[data-page="wall"] .nav-icon--wall,
 .dropdown--nav[data-page="goat"] .nav-icon--goat,
 .dropdown--nav[data-page="about"] .nav-icon--about {
   display: block;
@@ -1608,14 +1806,13 @@ kbd {
 }
 
 /* ==========================================================================
-   歌单页 · Folia Bravais 海报墙
+   海报墙页 · Folia Bravais 暗色墙（独立页面）
    --------------------------------------------------------------------------
-   上半页是主题正常底色（标题、搜索、筛选）；往下经过一段渐暗的过渡区进入
-   暗色展厅背景，海报墙就铺在这张暗底上，底部再渐隐回正常底色，避免出现
-   亮度分界线。海报按 12 列（手机 6 列）单位格拼成大小不一的满版封面：
-   6×4、4×4、3×4、3×2、2×2……8px 缝隙、方角、无阴影。
+   与亮色的点歌单彻底分屏：海报墙自己就是全屏暗色展厅，没有上下拼接和渐变过渡。
+   海报按 12 列（手机 6 列）单位格拼成大小不一的满版封面：6×4、4×4、3×4、3×2、
+   2×2……8px 缝隙、方角、无阴影。桌面端按住拖拽无限漫游，手机端纵向拼贴。
    日光主题压白底渐隐 + 深墨字，暗夜主题压黑底渐隐 + 浅色字。 */
-html[data-page="songs"] {
+html[data-page="wall"] {
   --wall-bg: #f3ecef;
   --wall-dark-bg: #130e18;
   --wall-ink: #1c1917;
@@ -1631,7 +1828,7 @@ html[data-page="songs"] {
   --wall-vignette: rgba(0, 0, 0, 0.34);
 }
 
-html[data-theme="night"][data-page="songs"] {
+html[data-theme="night"][data-page="wall"] {
   --wall-bg: #0d0912;
   --wall-dark-bg: #09060e;
   --wall-ink: #f8eef4;
@@ -1646,7 +1843,7 @@ html[data-theme="night"][data-page="songs"] {
   --wall-vignette: rgba(0, 0, 0, 0.44);
 }
 
-html[data-theme="rhine"][data-page="songs"] {
+html[data-theme="rhine"][data-page="wall"] {
   --wall-bg: #e8eff3;
   --wall-dark-bg: #0a151c;
   --wall-ink: #0c1a22;
@@ -1661,7 +1858,7 @@ html[data-theme="rhine"][data-page="songs"] {
   --wall-vignette: rgba(0, 0, 0, 0.3);
 }
 
-html[data-theme="p5"][data-page="songs"] {
+html[data-theme="p5"][data-page="wall"] {
   --wall-bg: #08080a;
   --wall-dark-bg: #07070a;
   --wall-ink: #f7f3ec;
@@ -1676,19 +1873,19 @@ html[data-theme="p5"][data-page="songs"] {
   --wall-vignette: rgba(0, 0, 0, 0.44);
 }
 
-/* 整页墙面：底色 + 固定在视口上的两团主题色光晕（和 Folia 墙面同一手法） */
-html[data-page="songs"] body {
-  background-color: var(--wall-bg);
+/* 海报墙页整页铺暗底 + 固定主题光晕 + 颗粒，只留暗色顶栏 */
+html[data-page="wall"] body {
+  background-color: var(--wall-dark-bg);
   background-image:
     radial-gradient(circle at 14% 12%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 29%),
     radial-gradient(circle at 86% 82%, color-mix(in srgb, var(--wall-secondary) 20%, transparent), transparent 32%);
   background-attachment: fixed;
   background-repeat: no-repeat;
   background-size: 100% 100%;
+  color: #f8eef4;
 }
 
-/* 细颗粒：soft-light 叠在背景上，压在内容之下（浮层、顶栏不受影响） */
-html[data-page="songs"] body::before {
+html[data-page="wall"] body::before {
   content: "";
   position: fixed;
   inset: 0;
@@ -1699,44 +1896,84 @@ html[data-page="songs"] body::before {
   mix-blend-mode: soft-light;
 }
 
-#viewSongs {
+html[data-page="wall"] .footer,
+html[data-page="wall"] .petals,
+html[data-page="wall"] .to-top,
+html[data-page="wall"] .ambient,
+html[data-page="wall"] .progress {
+  display: none !important;
+}
+
+/* 顶栏在墙页换成暗玻璃，不打断整块暗色界面 */
+html[data-page="wall"] .topbar {
+  background: color-mix(in srgb, var(--wall-dark-bg) 76%, transparent);
+  border-bottom-color: rgba(255, 255, 255, 0.1);
+}
+
+html[data-page="wall"] .brand { color: #f8eef4; }
+
+html[data-page="wall"] .topbar__note { color: rgba(248, 238, 244, 0.58); }
+
+html[data-page="wall"] .icon-btn,
+html[data-page="wall"] .dropdown--nav .dropdown__trigger {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #f8eef4;
+  box-shadow: none;
+}
+
+html[data-page="wall"] .icon-btn:hover,
+html[data-page="wall"] .dropdown--nav .dropdown__trigger:hover,
+html[data-page="wall"] .dropdown--nav.is-open .dropdown__trigger {
+  border-color: var(--accent);
+}
+
+html[data-page="wall"] .dropdown--nav .dropdown__label { color: rgba(248, 238, 244, 0.62); }
+html[data-page="wall"] .dropdown--nav .dropdown__chevron { stroke: rgba(248, 238, 244, 0.62); }
+html[data-page="wall"] .dropdown--nav .nav-icon { stroke: var(--accent); }
+
+html[data-page="wall"] .dropdown--nav .dropdown__panel {
+  background: rgba(20, 15, 27, 0.95);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 26px 64px rgba(0, 0, 0, 0.55);
+}
+
+html[data-page="wall"] .nav-option { color: #f8eef4; }
+html[data-page="wall"] .nav-option:hover,
+html[data-page="wall"] .nav-option.is-selected { background: rgba(255, 255, 255, 0.08); }
+html[data-page="wall"] .nav-option .nav-icon { stroke: rgba(248, 238, 244, 0.55); }
+html[data-page="wall"] .nav-option.is-selected .nav-icon { stroke: var(--accent); }
+html[data-page="wall"] .nav-option__name { color: #f8eef4; }
+html[data-page="wall"] .nav-option.is-selected .nav-option__name { color: var(--accent); }
+html[data-page="wall"] .nav-option__desc { color: rgba(248, 238, 244, 0.58); }
+
+html[data-page="wall"] .theme-menu__panel {
+  background: #1a1422;
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+html[data-page="wall"] .theme-menu__label,
+html[data-page="wall"] .theme-option__text i { color: rgba(248, 238, 244, 0.58); }
+html[data-page="wall"] .theme-option { color: #f8eef4; }
+html[data-page="wall"] .theme-option:hover { background: rgba(255, 255, 255, 0.08); }
+html[data-page="wall"] .theme-option.is-current {
+  border-color: rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.09);
+}
+
+/* 墙页主视图：顶栏在文档流里占住自己的高度，下面整块留给墙 */
+.view--wall {
   position: relative;
-  color: var(--wall-ink);
+  min-height: calc(100dvh - var(--barh, 72px));
 }
 
-/* 过渡区：从页面正常底色渐入暗色展厅（顶部透明处露出页面原底色与光晕），
-   底部再反向渐隐回正常底色，文字区和海报墙之间不再有硬分界 */
-.wall-fade {
-  position: relative;
-  z-index: 1;
-  height: clamp(120px, 15vw, 200px);
-  pointer-events: none;
+/* 桌面墙页是一屏完整展厅，不出现页面滚动条；手机端有限拼贴仍可纵向滚动 */
+@media (min-width: 761px) {
+  html[data-page="wall"] {
+    overflow-y: hidden;
+  }
 }
 
-.wall-fade--in {
-  background: linear-gradient(
-    180deg,
-    transparent 0%,
-    color-mix(in srgb, var(--wall-dark-bg) 20%, transparent) 26%,
-    color-mix(in srgb, var(--wall-dark-bg) 58%, transparent) 58%,
-    color-mix(in srgb, var(--wall-dark-bg) 86%, transparent) 82%,
-    var(--wall-dark-bg) 100%
-  );
-}
-
-.wall-fade--out {
-  height: clamp(72px, 8vw, 120px);
-  background: linear-gradient(
-    180deg,
-    var(--wall-dark-bg) 0%,
-    color-mix(in srgb, var(--wall-dark-bg) 58%, transparent) 40%,
-    color-mix(in srgb, var(--wall-dark-bg) 18%, transparent) 74%,
-    transparent 100%
-  );
-}
-
-/* 暗色展厅：海报墙自己的暗底 + 随视口固定的两团主题色光晕。
-   光晕层上下用 mask 收掉，保证与上下过渡区的纯底色无缝相接。 */
 .wall {
   position: relative;
   z-index: 1;
@@ -1757,8 +1994,6 @@ html[data-page="songs"] body::before {
   background-attachment: fixed;
   background-repeat: no-repeat;
   background-size: 100% 100%;
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 72px, #000 calc(100% - 56px), transparent 100%);
-  mask-image: linear-gradient(to bottom, transparent 0, #000 72px, #000 calc(100% - 56px), transparent 100%);
 }
 
 .list {
@@ -1774,11 +2009,17 @@ html[data-page="songs"] body::before {
 
 /* ---------- 桌面无限墙：固定高度的视口窗口，世界层在下面无限平移 ---------- */
 .wall--infinite {
-  height: clamp(540px, 84vh, 860px);
+  height: calc(100dvh - var(--barh, 72px));
   padding: 0;
   overflow: hidden;
   cursor: grab;
   touch-action: pan-y;
+}
+
+.view--wall .wall:not(.wall--infinite) {
+  min-height: calc(100dvh - var(--barh, 72px));
+  /* 底部多留一段暗底，抽中最后一排的歌时也能滚到屏幕正中 */
+  padding: 20px clamp(12px, 2vw, 28px) max(240px, 44dvh);
 }
 
 .wall--infinite.is-dragging { cursor: grabbing; }
@@ -4016,16 +4257,33 @@ html[data-theme="p5"] .stage__poses {
     font-size: 13px;
   }
 
-  .wall-fade { height: clamp(96px, 24vw, 150px); }
-  .wall-fade--out { height: 64px; }
-  .wall {
-    padding: 22px 12px 28px;
+  .wall-cta {
+    margin-top: 14px;
+    padding: 9px 14px;
+    font-size: 12px;
   }
+
+  .tracklist { gap: 7px; margin-bottom: 40px; }
+
+  .track {
+    grid-template-columns: 20px 40px minmax(0, 1fr) 26px;
+    gap: 10px;
+    padding: 8px 9px 8px 6px;
+    border-radius: 12px;
+  }
+
+  .track__index { width: auto; font-size: 10px; }
+  .track__cover-wrap { width: 40px; height: 40px; border-radius: 7px; }
+  .track__title { font-size: 13px; }
+  .track__artist { font-size: 11px; }
+  .track__tag { display: none; }
+  .track__copy { width: 26px; height: 26px; opacity: 0.75; }
+  .board > .empty { margin-bottom: 40px; }
+
   .list { max-width: none; }
   .tile__title { font-size: clamp(19px, 9.2cqw, 34px); }
   .tile__artist { font-size: clamp(12px, 2.8cqw, 14px); }
   .tile__badge { font-size: clamp(10px, 3cqw, 12px); }
-  .wall .empty { padding: 52px 16px; }
 
   /* ---- 关于页 ---- */
   .pwrap { padding: 22px 16px 64px; }

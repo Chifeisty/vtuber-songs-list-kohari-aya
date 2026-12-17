@@ -7,7 +7,7 @@
   <title>小针彩 · 点歌单</title>
   <link rel="icon" type="image/png" sizes="40x40" href="assets/favicon.png">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=20261217g">
+  <link rel="stylesheet" href="styles.css?v=20261217h">
   <script type="importmap">
   {
     "imports": {
@@ -36,6 +36,7 @@
         <button class="dropdown__trigger nav-trigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="切换页面">
           <span class="nav-trigger__icon" aria-hidden="true">
             <svg class="nav-icon nav-icon--songs" viewBox="0 0 24 24"><path d="M4 7h16M4 12h11M4 17h7"/></svg>
+            <svg class="nav-icon nav-icon--wall" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="10" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="16" width="7" height="4" rx="1"/></svg>
             <svg class="nav-icon nav-icon--about" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.4"/><path d="M12 11.2v5.1"/><path d="M12 7.8h.01"/></svg>
             <svg class="nav-icon nav-icon--goat" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 8 3.4 3L12 5l4.6 6L20 8l-1.4 10H5.4Z"/><path d="M5.4 18h13.2"/></svg>
           </span>
@@ -123,13 +124,17 @@
             <span class="pill pill--sample" id="samplePill" hidden>示例数据</span>
           </div>
           <p class="hero__hint reveal" style="--i:4">
-            <span class="hint--pointer">按 <kbd>Ctrl</kbd> + <kbd>K</kbd> 搜索 / 抽歌 · 点击封套复制歌名</span>
-            <span class="hint--touch">点击封套复制歌名 · <button class="hint__open" id="openPaletteBtn" type="button">搜索 / 抽歌</button></span>
+            <span class="hint--pointer">按 <kbd>Ctrl</kbd> + <kbd>K</kbd> 搜索 / 抽歌 · 点击曲目复制歌名</span>
+            <span class="hint--touch">点击曲目复制歌名 · <button class="hint__open" id="openPaletteBtn" type="button">搜索 / 抽歌</button></span>
           </p>
+          <a class="wall-cta reveal" style="--i:5" href="?page=wall" data-page-link="wall">
+            <span>进入海报墙</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M12 6l6 6-6 6"/></svg>
+          </a>
         </div>
       </header>
 
-      <section class="board" id="songs" data-petal-rail>
+      <section class="board" id="songs" data-petal-rail data-rail>
         <div class="board__head reveal">
           <div class="search">
             <svg class="search__icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
@@ -176,15 +181,7 @@
           </div>
         </div>
 
-      </section>
-
-      <!-- 从上方正常底色渐入暗色展厅，再进入海报墙，避免文字区和海报墙之间出现亮度分界线 -->
-      <div class="wall-fade wall-fade--in" aria-hidden="true"></div>
-
-      <!-- 唱片封套墙：Folia Bravais 式大小格拼贴，真实专辑封面 + 8px 缝隙 -->
-      <section class="wall" data-rail aria-label="唱片封套墙">
-        <div class="list" id="list" aria-live="polite"></div>
-        <p class="wall__hint" id="wallHint" hidden>按住拖拽 · 无限漫游</p>
+        <div class="tracklist" id="songList" aria-live="polite"></div>
 
         <div class="empty" id="empty" hidden>
           <div class="empty__eyes" aria-hidden="true"><span></span><span></span></div>
@@ -192,8 +189,15 @@
           <p class="empty__desc">没找到匹配的歌。换个关键词，或者试试全拼首字母（zhou、zjl）。</p>
         </div>
       </section>
+    </section>
 
-      <div class="wall-fade wall-fade--out" aria-hidden="true"></div>
+    <!-- ============ 海报墙：独立的全屏暗色 Folia 墙 ============
+         与上方亮色点歌单彻底分屏；桌面端按住拖拽无限漫游，手机端纵向拼贴浏览。 -->
+    <section class="view view--wall" id="viewWall" data-view="wall" hidden>
+      <section class="wall" data-rail aria-label="唱片封套墙">
+        <div class="list" id="list" aria-live="polite"></div>
+        <p class="wall__hint" id="wallHint" hidden>按住拖拽 · 无限漫游 · Ctrl+K 搜索抽歌</p>
+      </section>
     </section>
 
     <!-- ============ 炸虾是GOAT：立绘滚动舞台 ============
@@ -410,9 +414,9 @@
     <img src="assets/memes/gan-ma.png" alt="">
   </button>
 
-  <script src="data/pinyin.js?v=20261217g"></script>
-  <script src="data/streamer.js?v=20261217g"></script>
-  <script src="app.js?v=20261217g"></script>
-  <script type="module" src="tv3d.js?v=20261217g"></script>
+  <script src="data/pinyin.js?v=20261217h"></script>
+  <script src="data/streamer.js?v=20261217h"></script>
+  <script src="app.js?v=20261217h"></script>
+  <script type="module" src="tv3d.js?v=20261217h"></script>
 </body>
 </html>

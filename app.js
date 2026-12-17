@@ -5,11 +5,12 @@
   var data = window.STREAMER;
   if (!data || !Array.isArray(data.songs)) return;
 
-  /* 三个页面共用一套外壳，切换只换视图，不重新加载文档。
-     立绘舞台单独放在「炸虾是GOAT」，歌单页回归点歌本身；
-     关于页讲站。不设主播页——来这的都是粉丝，不需要再介绍她是谁。 */
+  /* 四个页面共用一套外壳，切换只换视图，不重新加载文档。
+     「歌单」是亮色的曲目表；「海报墙」单独成页，全屏暗色 Folia 墙；
+     立绘舞台放在「炸虾是GOAT」；关于页讲站。 */
   var PAGES = {
     songs: { label: "歌单", title: "点歌单", desc: "按语言、歌手筛选的曲目表" },
+    wall: { label: "海报墙", title: "海报墙", desc: "全屏海报墙 · 拖拽无限漫游" },
     goat: { label: "炸虾是GOAT", title: "炸虾是GOAT", desc: "滚动看她换姿势、换衣服" },
     about: { label: "关于", title: "关于", desc: "这份歌单怎么来的，本站约定" }
   };
@@ -51,6 +52,7 @@
   syncIdle();
 
   var list = document.getElementById("list");
+  var songListEl = document.getElementById("songList");
   var empty = document.getElementById("empty");
   var search = document.getElementById("search");
   var clear = document.getElementById("clear");
@@ -888,7 +890,7 @@
 
   var currentSongIndex = -1;
   var wallInfiniteActive = false;
-  var lastVisible = [];
+  var wallRendered = false;
   var wallResizeRaf = 0;
 
   var infinite = {
@@ -1460,12 +1462,44 @@
     }
   }
 
+  /* 海报墙独立成页后始终展示完整歌单：桌面无限墙，手机 6 列纵向拼贴 */
+  function renderWall() {
+    if (!list) return;
+    wallRendered = true;
+    if (wallEl && wallEl.classList.contains("has-found")) clearFoundTiles();
+    var wantInfinite = !isWallMobile() && data.songs.length > 0;
+    if (wantInfinite) {
+      mountInfiniteWall();
+    } else {
+      if (wallInfiniteActive) unmountInfiniteWall();
+      list.replaceChildren.apply(
+        list,
+        INDEX.map(function (item, order) {
+          item.el.style.setProperty("--i", String(Math.min(order, 10)));
+          return item.el;
+        })
+      );
+      layoutWallTiles();
+    }
+    if (list) {
+      list.classList.remove("is-ready");
+      clearTimeout(wallReadyTimer);
+      wallReadyTimer = setTimeout(function () {
+        if (list) list.classList.add("is-ready");
+      }, 1300);
+    }
+  }
+
   /* 视口变化或从别的页面切回来：该无限就无限，该有限就重排 */
   function syncWallLayout() {
     if (!wallEl || wallEl.clientWidth === 0) return;
-    var wantInfinite = !isWallMobile() && data.songs.length > 0 && lastVisible.length === data.songs.length;
+    if (!wallRendered) {
+      renderWall();
+      return;
+    }
+    var wantInfinite = !isWallMobile() && data.songs.length > 0;
     if (wantInfinite !== wallInfiniteActive) {
-      render();
+      renderWall();
       return;
     }
     handleWallViewportChange();
@@ -1495,10 +1529,92 @@
     };
   });
 
-  /* 行节点一次建好，之后只重排。以前每次输入都 rebuild 25 行
-     （每行还要解析两段 SVG 字符串），中文输入法连打会一路重排。 */
+  /* 点歌单曲目表的行节点：亮色列表用，与暗色海报墙的磁贴互不干扰 */
+  function makeSongRow(item, index) {
+    var song = item.song;
+    var row = document.createElement("button");
+    row.type = "button";
+    row.className = "track";
+    row.dataset.songIndex = String(index);
+    row.setAttribute("aria-label", "复制 " + song.title + " — " + song.artist);
+
+    var idx = document.createElement("span");
+    idx.className = "track__index";
+    idx.textContent = String(index + 1).padStart(2, "0");
+    idx.setAttribute("aria-hidden", "true");
+
+    var coverWrap = document.createElement("span");
+    coverWrap.className = "track__cover-wrap";
+    coverWrap.setAttribute("aria-hidden", "true");
+    if (song.cover) {
+      var cover = document.createElement("img");
+      cover.className = "track__cover";
+      cover.alt = "";
+      cover.loading = index < 12 ? "eager" : "lazy";
+      cover.decoding = "async";
+      cover.draggable = false;
+      cover.src = song.cover;
+      cover.addEventListener("error", function () {
+        cover.hidden = true;
+        coverWrap.classList.add("is-fallback");
+      });
+      coverWrap.appendChild(cover);
+    } else {
+      coverWrap.classList.add("is-fallback");
+    }
+
+    var main = document.createElement("span");
+    main.className = "track__main";
+    var title = document.createElement("strong");
+    title.className = "track__title";
+    title.textContent = song.title;
+    var artist = document.createElement("small");
+    artist.className = "track__artist";
+    var subtitle = song.artist || "";
+    if (song.note) subtitle += (subtitle ? " · " : "") + song.note;
+    if (song.version) subtitle = (subtitle ? song.version + " · " : song.version) + subtitle;
+    artist.textContent = subtitle;
+    main.appendChild(title);
+    main.appendChild(artist);
+
+    var tag = document.createElement("span");
+    tag.className = "track__tag";
+    tag.setAttribute("aria-hidden", "true");
+    tag.textContent = LANG_LABELS[song.lang] || song.lang || "其他";
+
+    var copy = document.createElement("span");
+    copy.className = "track__copy";
+    copy.setAttribute("aria-hidden", "true");
+    copy.innerHTML =
+      '<svg class="track__copy-icon" viewBox="0 0 24 24">' +
+      '<rect x="9" y="9" width="11" height="11" rx="2"/>' +
+      '<path d="M15 5H6a2 2 0 0 0-2 2v9"/>' +
+      "</svg>" +
+      '<svg class="track__done-icon" viewBox="0 0 24 24">' +
+      '<path d="m5 12.5 4.5 4.5L19 7"/>' +
+      "</svg>";
+
+    row.appendChild(idx);
+    row.appendChild(coverWrap);
+    row.appendChild(main);
+    row.appendChild(tag);
+    row.appendChild(copy);
+
+    row.addEventListener("click", function () {
+      copySong(song);
+      row.classList.add("is-copied");
+      clearTimeout(row._copiedTimer);
+      row._copiedTimer = setTimeout(function () {
+        row.classList.remove("is-copied");
+      }, 1500);
+    });
+    return row;
+  }
+
+  /* 节点一次建好，之后只重排；点歌单用 row，海报墙用 el */
   INDEX.forEach(function (item, i) {
     item.el = makeTile(item.song, i, i);
+    item.row = makeSongRow(item, i);
   });
 
   /* 视口变化：单位格 / 无限池跟着重算；窄屏与筛选在有限拼贴和无限墙之间切换 */
@@ -1547,7 +1663,7 @@
   var reelLive = document.getElementById("reelLive");
   var reelSlots = [];
   var reelState = {
-    pool: [],        /* 当前筛选结果，元素是 INDEX 里的 item */
+    pool: INDEX.slice(), /* 电视抽歌始终从完整歌单里抽，不受点歌单筛选影响 */
     pos: 0,          /* 浮点位置：中心槽对应的 pool 下标 */
     whole: -1,
     target: 0,
@@ -1787,7 +1903,7 @@
     if (!reelState.spinning) reelDraw();
   }, { passive: true });
 
-  var readyToSettle = false;
+  var wallReadyTimer = 0;
 
   function render() {
     var tokens = tokenize(search.value);
@@ -1805,21 +1921,11 @@
       visible.push(item);
     }
 
-    lastVisible = visible;
-    if (wallEl && wallEl.classList.contains("has-found")) clearFoundTiles();
-    var wantInfinite = !isWallMobile() && data.songs.length > 0 && visible.length === data.songs.length;
-    if (wantInfinite) {
-      mountInfiniteWall();
-    } else {
-      if (wallInfiniteActive) unmountInfiniteWall();
-      list.replaceChildren.apply(
-        list,
-        visible.map(function (item, order) {
-          item.el.style.setProperty("--i", String(Math.min(order, 10)));
-          return item.el;
-        })
+    if (songListEl) {
+      songListEl.replaceChildren.apply(
+        songListEl,
+        visible.map(function (entry) { return entry.row; })
       );
-      layoutWallTiles();
     }
 
     empty.hidden = visible.length !== 0;
@@ -1829,47 +1935,6 @@
       ? visible.length + " / " + data.songs.length
       : String(data.songs.length);
     countLabel.textContent = isFiltered ? "首匹配" : "首收录";
-
-    /* 滚轮抽的是当前这一批可见曲目。筛选一变，旧结果立刻作废，
-       不然会复制出一首列表里已经看不见的歌。 */
-    var samePool = visible.length === reelState.pool.length && visible.every(function (item, i) {
-      return item === reelState.pool[i];
-    });
-    if (!samePool) {
-      reelState.pool = visible.slice();
-      if (reelState.spinning) {
-        /* 抽到一半改筛选：在新池子里重新等概率抽一个落点（同样避免和当前中央曲目重复），
-           只把 target 往前对齐到同一余数，不打断正在播放的动画 */
-        var newLen = Math.max(1, reelState.pool.length);
-        var picked;
-        if (newLen > 1) {
-          var curIdx = reelMod(Math.floor(reelState.pos), newLen);
-          picked = reelRandomInt(newLen - 1);
-          if (picked >= curIdx) picked += 1;
-        } else {
-          picked = 0;
-        }
-        reelState.target += reelMod(picked - reelState.target, newLen);
-        reelState.whole = -1;
-        reelDraw();
-      } else if (reelState.song || reelState.pos) {
-        resetReel();
-      } else {
-        /* 首屏的 vsl:pagechange 可能已经拿空池画过一次，whole 还锁在 0；
-           池子换了必须强制重绘，否则槽位一直留着"—" */
-        reelState.whole = -1;
-        reelDraw();
-      }
-    }
-
-    /* 首屏那轮交错淡入播完就关掉动画：节点被挪动会重播 @keyframes，
-       中文连打时整列表一闪一闪的，像在抽搐 */
-    if (!readyToSettle) {
-      readyToSettle = true;
-      setTimeout(function () {
-        list.classList.add("is-ready");
-      }, 1300);
-    }
   }
 
   function closeAllDropdowns() {
@@ -2068,9 +2133,10 @@
   var navOptionsEl = navDropdown.querySelector('[data-role="options"]');
 
   var NAV_ICONS = {
-    songs: '<svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h11M4 17h7"/></svg>',
-    goat: '<svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 8 3.4 3L12 5l4.6 6L20 8l-1.4 10H5.4Z"/><path d="M5.4 18h13.2"/></svg>',
-    about: '<svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.4"/><path d="M12 11.2v5.1"/><path d="M12 7.8h.01"/></svg>'
+    songs: '<svg class="nav-icon nav-icon--songs" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h11M4 17h7"/></svg>',
+    wall: '<svg class="nav-icon nav-icon--wall" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="10" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="16" width="7" height="4" rx="1"/></svg>',
+    goat: '<svg class="nav-icon nav-icon--goat" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 8 3.4 3L12 5l4.6 6L20 8l-1.4 10H5.4Z"/><path d="M5.4 18h13.2"/></svg>',
+    about: '<svg class="nav-icon nav-icon--about" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.4"/><path d="M12 11.2v5.1"/><path d="M12 7.8h.01"/></svg>'
   };
 
   function buildNavOptions() {
@@ -2746,26 +2812,20 @@
     return best;
   }
 
-  function wallCenterScrollTarget() {
-    if (!wallEl) return window.scrollY;
-    var rect = wallEl.getBoundingClientRect();
-    var center = window.scrollY + rect.top + rect.height / 2;
-    var maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-    return Math.max(0, Math.min(maxScroll, center - window.innerHeight / 2));
-  }
-
   function startInfiniteCoverFlight(target) {
     if (!target) return;
+    if (window.scrollY) window.scrollTo(0, 0);
     ensureInfinitePool();
     updateInfiniteBlocks();
-    var targetCamX = infinite.viewW / 2 - target.cx;
-    var targetCamY = infinite.viewH / 2 - target.cy;
-    var scrollStart = window.scrollY;
-    var scrollTarget = wallCenterScrollTarget();
+    /* 墙页在顶栏下方；按浏览器视口正中反算墙内坐标，保证封面落在屏幕正中间 */
+    var wallRect = wallEl ? wallEl.getBoundingClientRect() : { left: 0, top: 0 };
+    var viewCenterX = document.documentElement.clientWidth / 2 - wallRect.left;
+    var viewCenterY = window.innerHeight / 2 - wallRect.top;
+    var targetCamX = viewCenterX - target.cx;
+    var targetCamY = viewCenterY - target.cy;
     clearFoundTiles();
     if (prefersReducedMotion() || !wallEl) {
       setInfiniteCamera(targetCamX, targetCamY);
-      window.scrollTo(0, scrollTarget);
       var blockAtRest = infinite.map[target.bx + "," + target.by];
       markFoundTile(blockAtRest ? blockAtRest.tiles[target.slotIndex].tile : null);
       return;
@@ -2774,9 +2834,6 @@
     wallEl.classList.add("wall--flying");
     var startX = infinite.camX;
     var startY = infinite.camY;
-    var dx = targetCamX - startX;
-    var dy = targetCamY - startY;
-    var distTotal = Math.hypot(dx, dy);
     var vx = 0;
     var vy = 0;
     /* 欠阻尼弹簧：刚度 120、阻尼 15.5（阻尼比约 0.7），起步有加速度、到位轻微回弹 */
@@ -2800,22 +2857,12 @@
         infinite.camY += vy * h;
       }
       applyInfiniteCamera();
-      var progress = 1;
-      if (distTotal > 1) {
-        progress = 1 - ((targetCamX - infinite.camX) * dx + (targetCamY - infinite.camY) * dy) / (distTotal * distTotal);
-      }
-      if (progress < 0) progress = 0;
-      else if (progress > 1) progress = 1;
-      if (scrollTarget !== scrollStart) {
-        window.scrollTo(0, scrollStart + (scrollTarget - scrollStart) * progress);
-      }
       var remaining = Math.hypot(targetCamX - infinite.camX, targetCamY - infinite.camY);
       var speed = Math.hypot(vx, vy);
       if ((remaining < 0.6 && speed < 7) || now - started > 1900) {
         infinite.camX = targetCamX;
         infinite.camY = targetCamY;
         applyInfiniteCamera();
-        window.scrollTo(0, scrollTarget);
         wallFlight.active = false;
         wallFlight.raf = 0;
         if (wallEl) wallEl.classList.remove("wall--flying");
@@ -2888,55 +2935,26 @@
     flyToFiniteCover(songIndex, 0);
   }
 
-  function resetSongsFiltersForJump() {
-    var changed = false;
-    if (search.value) {
-      search.value = "";
-      changed = true;
-    }
-    if (activeLang !== "all") {
-      activeLang = "all";
-      if (langDropdown) langDropdown.setOptions(langOptions, "all");
-      changed = true;
-    }
-    if (activeVersion !== "all") {
-      activeVersion = "all";
-      if (versionDropdown) versionDropdown.setOptions(versionOptions, "all");
-      changed = true;
-    }
-    if (activeArtist !== "all") {
-      activeArtist = "all";
-      if (artistDropdown) artistDropdown.setOptions(artistOptions, "all");
-      changed = true;
-    }
-    if (changed) {
-      if (clear) clear.hidden = true;
-      render();
-    }
-  }
-
   function flyToSongCover(songIndex) {
     var launch = function () {
-      /* 桌面只要还有搜索 / 筛选，就清回完整歌单并切回无限墙，
-         这样抽中的封面一定能被弹簧镜头带到屏幕正中 */
-      var filtersActive = Boolean(search.value) || activeLang !== "all" || activeVersion !== "all" || activeArtist !== "all";
-      if (!isWallMobile() && (filtersActive || !wallInfiniteActive)) {
-        if (filtersActive) resetSongsFiltersForJump();
-        else render();
-        currentSongIndex = songIndex;
-        syncCurrentTiles();
+      if ((!wallRendered || (!wallInfiniteActive && !isWallMobile())) && wallEl && wallEl.clientWidth > 0) {
+        renderWall();
       }
+      currentSongIndex = songIndex;
+      syncCurrentTiles();
       requestAnimationFrame(function () {
         startCoverFlight(songIndex);
       });
     };
-    if (currentPage !== "songs") {
-      setPage("songs", { push: true, scene: false, animate: false });
+    if (currentPage !== "wall") {
+      /* 海报墙是独立页面：抽中确认后直接切到全屏暗色墙，再把封面飞到正中 */
+      setPage("wall", { push: true, scene: false, animate: false });
       requestAnimationFrame(function () {
         requestAnimationFrame(launch);
       });
       return;
     }
+    if (!wallRendered) renderWall();
     launch();
   }
 
