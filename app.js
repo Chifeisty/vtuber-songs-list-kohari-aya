@@ -10,7 +10,7 @@
      立绘舞台放在「炸虾是GOAT」；关于页讲站。 */
   var PAGES = {
     songs: { label: "歌单", title: "点歌单", desc: "按语言、歌手筛选的曲目表" },
-    wall: { label: "海报墙", title: "海报墙", desc: "全屏海报墙 · 拖拽无限漫游" },
+    wall: { label: "海报墙", title: "海报墙", desc: "三种陈列：无限墙 · 唱片环 · 策展墙" },
     goat: { label: "炸虾是GOAT", title: "炸虾是GOAT", desc: "滚动看她换姿势、换衣服" },
     about: { label: "关于", title: "关于", desc: "这份歌单怎么来的，本站约定" }
   };
@@ -892,6 +892,9 @@
   var wallInfiniteActive = false;
   var wallRendered = false;
   var wallResizeRaf = 0;
+  /* 陈列方式：「无限墙」沿用原 Folia 无限拖拽；「唱片环」是立体封面转盘；
+     「策展墙」是杂志式滚动展陈。选择写进 localStorage，下次直接回到同一种。 */
+  var wallDisplay = "infinite";
 
   var infinite = {
     pool: [],
@@ -1490,20 +1493,1414 @@
     }
   }
 
-  /* 视口变化或从别的页面切回来：该无限就无限，该有限就重排 */
-  function syncWallLayout() {
-    if (!wallEl || wallEl.clientWidth === 0) return;
-    if (!wallRendered) {
-      renderWall();
-      return;
-    }
-    var wantInfinite = !isWallMobile() && data.songs.length > 0;
-    if (wantInfinite !== wallInfiniteActive) {
-      renderWall();
-      return;
-    }
-    handleWallViewportChange();
+  /* 顶栏高度写进 --barh：无限墙 / 唱片环按它算满屏高度，减弱动效下舞台不接管也能量准 */
+  function syncTopbarHeight() {
+    var bar = document.querySelector(".topbar");
+    if (!bar) return;
+    var h = bar.offsetHeight;
+    if (h > 0) root.style.setProperty("--barh", h + "px");
   }
+
+  /* 视口变化、换页或换陈列方式：只驱动当前显示中的那一块 */
+  function syncWallLayout() {
+    if (!wallEl || currentPage !== "wall") return;
+    syncTopbarHeight();
+    syncWallModeThumb();
+    if (wallDisplay === "infinite") {
+      if (wallEl.clientWidth === 0) return;
+      if (!wallRendered) {
+        renderWall();
+        return;
+      }
+      var wantInfinite = !isWallMobile() && data.songs.length > 0;
+      if (wantInfinite !== wallInfiniteActive) {
+        renderWall();
+        return;
+      }
+      handleWallViewportChange();
+      return;
+    }
+    if (wallDisplay === "ring") {
+      ensureRingBuilt();
+      ringLayout();
+      return;
+    }
+    if (wallDisplay === "curated") {
+      ensureCuratedBuilt();
+      curatedOnShow();
+    }
+  }
+
+  /* ==========================================================================
+     海报墙 · 陈列方式切换（无限墙 / 唱片环 / 策展墙）
+     --------------------------------------------------------------------------
+     三种陈列共用同一个全屏暗色墙页，顶栏下方一条悬浮玻璃分段条切换。
+     选择存 localStorage；切到非「无限墙」时暂停拖拽与自动飞行，防止隐藏节点继续跑动画。
+     ========================================================================== */
+  var ringPanelEl = document.getElementById("ringPanel");
+  var ringStageEl = document.getElementById("ringStage");
+  var ringOrbitEl = document.getElementById("ringOrbit");
+  var ringPrevBtn = document.getElementById("ringPrev");
+  var ringNextBtn = document.getElementById("ringNext");
+  var ringIndexEl = document.getElementById("ringIndex");
+  var ringTotalEl = document.getElementById("ringTotal");
+  var ringTitleEl = document.getElementById("ringTitle");
+  var ringArtistEl = document.getElementById("ringArtist");
+  var ringMetaEl = ringPanelEl ? ringPanelEl.querySelector(".ring-meta") : null;
+  var curatedPanelEl = document.getElementById("curatedPanel");
+  var curatedEl = document.getElementById("curatedWall");
+  var wallModesEl = document.getElementById("wallModes");
+  var wallModeButtons = wallModesEl ? Array.prototype.slice.call(wallModesEl.querySelectorAll(".wall-mode")) : [];
+  var wallThumbEl = wallModesEl ? wallModesEl.querySelector(".wall-modes__thumb") : null;
+
+  var WALL_DISPLAY_KEY = "vsl-wall-display";
+  var WALL_DISPLAYS = ["infinite", "ring", "curated"];
+  wallDisplay = (function () {
+    var saved = "";
+    try { saved = window.localStorage.getItem(WALL_DISPLAY_KEY) || ""; } catch (error) { saved = ""; }
+    return WALL_DISPLAYS.indexOf(saved) !== -1 ? saved : "infinite";
+  })();
+
+  /* html 上挂了 scroll-behavior: smooth：程序性回到顶部 / 逐帧滚动必须临时关掉它，
+     否则每帧 scrollTo 都会变成新的平滑动画，长距离定位会一直追不上目标 */
+  function setInstantWindowScroll(on) {
+    document.documentElement.style.scrollBehavior = on ? "auto" : "";
+  }
+
+  function scrollWindowInstant(y) {
+    var style = document.documentElement.style;
+    var prev = style.scrollBehavior;
+    style.scrollBehavior = "auto";
+    window.scrollTo(0, y);
+    style.scrollBehavior = prev;
+  }
+
+  function pad2(value) {
+    return value < 10 ? "0" + value : String(value);
+  }
+
+  /* 歌手 + 备注 + 版本，纯文本（HTML 侧自行转义） */
+  function songCredit(song) {
+    var sub = song.artist || "";
+    if (song.note) sub += (sub ? " · " : "") + song.note;
+    if (song.version) sub += (sub ? " · " : "") + song.version;
+    return sub;
+  }
+
+  function wallDisplayPanel(mode) {
+    if (mode === "infinite") return wallEl;
+    if (mode === "ring") return ringPanelEl;
+    if (mode === "curated") return curatedPanelEl;
+    return null;
+  }
+
+  function applyWallDisplayChrome(animate) {
+    root.setAttribute("data-wall-display", wallDisplay);
+    if (wallEl) wallEl.hidden = wallDisplay !== "infinite";
+    if (ringPanelEl) ringPanelEl.hidden = wallDisplay !== "ring";
+    if (curatedPanelEl) curatedPanelEl.hidden = wallDisplay !== "curated";
+    for (var i = 0; i < wallModeButtons.length; i++) {
+      var btn = wallModeButtons[i];
+      var on = btn.getAttribute("data-wall-mode") === wallDisplay;
+      btn.classList.toggle("is-active", on);
+      btn.setAttribute("aria-selected", on ? "true" : "false");
+      btn.tabIndex = on ? 0 : -1;
+    }
+    if (animate) {
+      var panel = wallDisplayPanel(wallDisplay);
+      if (panel) {
+        panel.classList.remove("is-panel-in");
+        void panel.offsetWidth;
+        panel.classList.add("is-panel-in");
+        clearTimeout(panel._panelInTimer);
+        panel._panelInTimer = setTimeout(function () {
+          panel.classList.remove("is-panel-in");
+        }, 520);
+      }
+    }
+  }
+
+  function syncWallModeThumb() {
+    if (!wallModesEl || !wallThumbEl) return;
+    var active = null;
+    for (var i = 0; i < wallModeButtons.length; i++) {
+      if (wallModeButtons[i].classList.contains("is-active")) active = wallModeButtons[i];
+    }
+    if (!active) return;
+    var width = active.offsetWidth;
+    if (!width) return;
+    var modesRect = wallModesEl.getBoundingClientRect();
+    var activeRect = active.getBoundingClientRect();
+    wallThumbEl.style.width = width + "px";
+    wallThumbEl.style.transform = "translateX(" + (activeRect.left - modesRect.left).toFixed(2) + "px)";
+    wallModesEl.classList.add("has-thumb");
+  }
+
+  function setWallDisplay(mode) {
+    if (WALL_DISPLAYS.indexOf(mode) === -1) mode = "infinite";
+    if (mode === wallDisplay) return;
+    var prev = wallDisplay;
+    wallDisplay = mode;
+    try { window.localStorage.setItem(WALL_DISPLAY_KEY, mode); } catch (error) { /* 隐私模式忽略 */ }
+    if (prev === "ring" && mode !== "ring") ringPause();
+    if (prev === "curated" && mode !== "curated") clearCuratedFound();
+    if (prev === "infinite" && mode !== "infinite") {
+      stopWallDrag();
+      if (wallFlight.active) stopWallFlight();
+      clearFoundTiles();
+    }
+    applyWallDisplayChrome(true);
+    if (currentPage !== "wall") return;
+    scrollWindowInstant(0);
+    if (mode === "infinite") {
+      requestAnimationFrame(function () {
+        syncWallLayout();
+        syncWallModeThumb();
+      });
+    } else if (mode === "ring") {
+      ensureRingBuilt();
+      ringLayout();
+      syncWallModeThumb();
+    } else if (mode === "curated") {
+      ensureCuratedBuilt();
+      curatedOnShow();
+      syncWallModeThumb();
+    }
+  }
+
+  if (wallModesEl) {
+    wallModesEl.addEventListener("click", function (event) {
+      var btn = event.target.closest ? event.target.closest(".wall-mode") : null;
+      if (!btn || !wallModesEl.contains(btn)) return;
+      setWallDisplay(btn.getAttribute("data-wall-mode"));
+    });
+    wallModesEl.addEventListener("keydown", function (event) {
+      var key = event.key;
+      if (key !== "ArrowLeft" && key !== "ArrowRight" && key !== "Home" && key !== "End") return;
+      var idx = wallModeButtons.indexOf(document.activeElement);
+      if (idx === -1) return;
+      event.preventDefault();
+      var next;
+      if (key === "Home") next = 0;
+      else if (key === "End") next = wallModeButtons.length - 1;
+      else next = (idx + (key === "ArrowRight" ? 1 : -1) + wallModeButtons.length) % wallModeButtons.length;
+      var target = wallModeButtons[next];
+      setWallDisplay(target.getAttribute("data-wall-mode"));
+      target.focus();
+    });
+  }
+
+  applyWallDisplayChrome(false);
+  syncTopbarHeight();
+  window.addEventListener("resize", syncTopbarHeight, { passive: true });
+  window.addEventListener("load", function () {
+    syncTopbarHeight();
+    syncWallModeThumb();
+  });
+
+  /* ==========================================================================
+     唱片环：36 张封面立在一圈 3D 圆环上，正面最大最亮，地面是带纹路的黑胶转盘。
+     拖动 / 滚轮 / 方向键旋转，松手带惯性并吸附到最近一张；点两侧封面转到正面，
+     点正面封面复制歌名。电视抽中跳转时，环会转到那张封面并给一圈聚焦脉冲。
+     ========================================================================== */
+  var ringState = {
+    built: false,
+    eventsBound: false,
+    items: [],
+    count: 0,
+    step: 10,
+    angle: 0,
+    vel: 0,
+    target: 0,
+    mode: "idle",        /* idle | drag | coast | snap | fly */
+    raf: 0,
+    lastFrame: 0,
+    drag: null,
+    suppressClick: false,
+    fly: null,
+    size: 220,
+    radius: 820,
+    persp: 2000,
+    frontScale: 1.7,
+    gain: 0.038,
+    front: -1,
+    metaTicked: false,
+    wheelAccum: 0,
+    wheelLastT: 0,
+    landedIndex: undefined,
+    foundTimer: 0
+  };
+
+  function ringBuildItem(i) {
+    var song = data.songs[i];
+    var item = document.createElement("button");
+    item.type = "button";
+    item.className = "ring-item";
+    item.tabIndex = -1;
+    item.dataset.songIndex = String(i);
+    item.setAttribute("aria-label", "复制 " + song.title + " — " + song.artist);
+
+    var frame = document.createElement("span");
+    frame.className = "ring-item__frame";
+
+    var art = document.createElement("img");
+    art.className = "ring-item__art";
+    art.alt = "";
+    art.decoding = "async";
+    art.loading = i < 10 ? "eager" : "lazy";
+    art.draggable = false;
+    if (song.cover) {
+      art.src = song.cover;
+      art.addEventListener("error", function () {
+        art.hidden = true;
+        item.classList.add("is-fallback");
+      });
+    } else {
+      item.classList.add("is-fallback");
+    }
+
+    var sheen = document.createElement("span");
+    sheen.className = "ring-item__sheen";
+    sheen.setAttribute("aria-hidden", "true");
+
+    var veil = document.createElement("span");
+    veil.className = "ring-item__veil";
+    veil.setAttribute("aria-hidden", "true");
+
+    frame.appendChild(art);
+    frame.appendChild(sheen);
+    frame.appendChild(veil);
+
+    var mirror = document.createElement("img");
+    mirror.className = "ring-item__mirror";
+    mirror.alt = "";
+    mirror.decoding = "async";
+    mirror.draggable = false;
+    mirror.setAttribute("aria-hidden", "true");
+    if (song.cover) mirror.src = song.cover;
+
+    var label = document.createElement("span");
+    label.className = "ring-item__label";
+    label.setAttribute("aria-hidden", "true");
+    label.textContent = song.title;
+
+    var done = document.createElement("span");
+    done.className = "ring-item__done";
+    done.setAttribute("aria-hidden", "true");
+    done.innerHTML = '<svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7"/></svg>';
+
+    item.appendChild(frame);
+    item.appendChild(mirror);
+    item.appendChild(label);
+    item.appendChild(done);
+    return item;
+  }
+
+  function ensureRingBuilt() {
+    if (ringState.built || !ringOrbitEl) return;
+    ringState.built = true;
+    var count = data.songs.length;
+    ringState.count = count;
+    ringState.step = count > 0 ? 360 / count : 10;
+    ringOrbitEl.replaceChildren();
+    ringState.items = [];
+    for (var i = 0; i < count; i++) {
+      var item = ringBuildItem(i);
+      ringOrbitEl.appendChild(item);
+      ringState.items.push(item);
+    }
+    if (ringTotalEl) ringTotalEl.textContent = "/ " + pad2(count);
+    if (!ringState.eventsBound) {
+      ringState.eventsBound = true;
+      ringBindEvents();
+    }
+  }
+
+  function ringModAngle(angle) {
+    return ((angle + 180) % 360 + 360) % 360 - 180;
+  }
+
+  function ringNearestAngle(angle) {
+    return Math.round(angle / ringState.step) * ringState.step;
+  }
+
+  function ringFrontIndex(angle) {
+    var count = ringState.count;
+    if (!count) return -1;
+    return ((Math.round(-angle / ringState.step) % count) + count) % count;
+  }
+
+  function ringLayout() {
+    if (!ringStageEl) return;
+    ensureRingBuilt();
+    var w = ringStageEl.clientWidth;
+    var h = ringStageEl.clientHeight;
+    if (!(w > 0 && h > 0) || !ringState.count) return;
+    var mobile = w <= 760;
+    var stepRad = ringState.step * Math.PI / 180;
+    var sinStep = Math.sin(stepRad);
+    if (!(sinStep > 0.02)) sinStep = 0.17365;
+    /* F：正面封面在屏幕上的边长；k：环半径占透视距离的比例（决定透视强度）；
+       spacing：相邻封面中心的屏幕间距 / F。由这三个量反推透视距离、半径和真实边长。 */
+    var F = mobile ? Math.max(190, Math.min(w * 0.62, h * 0.5, 300))
+      : Math.max(220, Math.min(w * 0.3, h * 0.52, 360));
+    var k = mobile ? 0.36 : 0.42;
+    var spacing = mobile ? 0.66 : 0.84;
+    var size = F * (1 - k);
+    var persp = spacing * F * (1 - k) / (k * sinStep);
+    var radius = k * persp;
+    if (!(persp > radius + 80) || !(size > 0)) return;
+    ringState.size = size;
+    ringState.radius = radius;
+    ringState.persp = persp;
+    ringState.frontScale = 1 / (1 - k);
+    ringState.gain = 180 / (Math.PI * radius * ringState.frontScale);
+    ringStageEl.style.setProperty("--ring-size", size.toFixed(2) + "px");
+    ringStageEl.style.setProperty("--ring-persp", persp.toFixed(1) + "px");
+    ringRender();
+  }
+
+  function ringSetFront(index) {
+    if (index === ringState.front) return;
+    var prev = ringState.front;
+    ringState.front = index;
+    if (prev >= 0 && ringState.items[prev]) ringState.items[prev].classList.remove("is-front");
+    var item = ringState.items[index];
+    if (item) item.classList.add("is-front");
+    var song = data.songs[index];
+    if (!song) return;
+    if (ringIndexEl) ringIndexEl.textContent = pad2(index + 1);
+    if (ringTitleEl) ringTitleEl.textContent = song.title;
+    if (ringArtistEl) ringArtistEl.textContent = songCredit(song);
+    if (ringStageEl) {
+      ringStageEl.setAttribute("aria-label",
+        "立体唱片环。正面是 " + song.title + "，" + song.artist +
+        "。左右方向键旋转，回车复制正面歌名；也可以拖动、滚轮或点两侧封面。");
+    }
+    if (ringMetaEl) {
+      if (ringState.metaTicked) {
+        ringMetaEl.classList.remove("is-tick");
+        void ringMetaEl.offsetWidth;
+        ringMetaEl.classList.add("is-tick");
+      }
+      ringState.metaTicked = true;
+    }
+  }
+
+  function ringRender() {
+    if (!ringStageEl || !ringState.built || !ringState.count) return;
+    var count = ringState.count;
+    var items = ringState.items;
+    var step = ringState.step;
+    var angle = ringState.angle;
+    var radius = ringState.radius.toFixed(1);
+    for (var i = 0; i < count; i++) {
+      var theta = ringModAngle(angle + i * step);
+      var abs = Math.abs(theta);
+      var item = items[i];
+      if (!item) continue;
+      var hidden = abs > 78;
+      if (hidden !== item._ringHidden) {
+        item._ringHidden = hidden;
+        item.style.visibility = hidden ? "hidden" : "visible";
+        item.setAttribute("aria-hidden", hidden ? "true" : "false");
+      }
+      var rightSide = theta > 0;
+      if (rightSide !== item._ringRight) {
+        item._ringRight = rightSide;
+        item.classList.toggle("is-right", rightSide);
+      }
+      item.style.transform = "rotateY(" + theta.toFixed(2) + "deg) translateZ(" + radius + "px)";
+      if (!hidden) {
+        /* 远离正面的封面：先压暗再淡出；倒影只留给正面附近几张，避免地面糊成一片 */
+        var op = abs > 64 ? (78 - abs) / 14 : 1;
+        if (op > 1) op = 1;
+        item.style.opacity = op.toFixed(3);
+        var dim = Math.min(1, abs / 68);
+        dim = Math.min(0.9, Math.pow(dim, 1.15) * 0.94);
+        item.style.setProperty("--ring-dim", dim.toFixed(3));
+        var mir = abs >= 30 ? 0 : Math.pow(1 - abs / 30, 1.6) * 0.26;
+        item.style.setProperty("--ring-mirror", mir.toFixed(3));
+      }
+    }
+    ringStageEl.style.setProperty("--ring-spin", (-angle).toFixed(2) + "deg");
+    ringSetFront(ringFrontIndex(angle));
+  }
+
+  function ringKick() {
+    if (!ringState.raf) {
+      ringState.lastFrame = 0;
+      ringState.raf = requestAnimationFrame(ringTick);
+    }
+  }
+
+  function ringCancelMotion() {
+    if (ringState.raf) cancelAnimationFrame(ringState.raf);
+    ringState.raf = 0;
+    ringState.lastFrame = 0;
+    ringState.fly = null;
+    ringState.vel = 0;
+  }
+
+  function ringTick(now) {
+    ringState.raf = 0;
+    if (ringState.mode === "idle" || ringState.mode === "drag") {
+      ringState.lastFrame = 0;
+      return;
+    }
+    if (currentPage !== "wall" || wallDisplay !== "ring") {
+      ringState.mode = "idle";
+      ringState.lastFrame = 0;
+      return;
+    }
+    var dt = ringState.lastFrame ? Math.min(0.04, (now - ringState.lastFrame) / 1000) : 0.016;
+    ringState.lastFrame = now;
+
+    if (ringState.mode === "coast") {
+      var decay = Math.exp(-dt * 3.2);
+      var nextV = ringState.vel * decay;
+      ringState.angle += (ringState.vel + nextV) * 0.5 * dt;
+      ringState.vel = nextV;
+      if (Math.abs(ringState.vel) < 34) {
+        ringState.target = ringNearestAngle(ringState.angle);
+        ringState.mode = "snap";
+      }
+    } else if (ringState.mode === "snap") {
+      /* 欠阻尼弹簧：k=140、c=20（阻尼比约 0.85），吸附时带一点柔和收势 */
+      var k = 140;
+      var c = 20;
+      var substeps = Math.max(1, Math.ceil(dt / 0.005));
+      var hStep = dt / substeps;
+      for (var s = 0; s < substeps; s++) {
+        var accel = -k * (ringState.angle - ringState.target) - c * ringState.vel;
+        ringState.vel += accel * hStep;
+        ringState.angle += ringState.vel * hStep;
+      }
+      if (Math.abs(ringState.angle - ringState.target) < 0.025 && Math.abs(ringState.vel) < 0.8) {
+        ringState.angle = ringModAngle(ringState.target);
+        ringState.target = ringState.angle;
+        ringState.vel = 0;
+        ringState.mode = "idle";
+      }
+    } else if (ringState.mode === "fly" && ringState.fly) {
+      var fly = ringState.fly;
+      if (!fly.started) fly.started = now;
+      var t = Math.min(1, (now - fly.started) / fly.duration);
+      var eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      ringState.angle = fly.from + (fly.to - fly.from) * eased;
+      ringState.vel = 0;
+      if (t >= 1) {
+        var landed = fly.songIndex;
+        ringState.fly = null;
+        ringState.angle = ringModAngle(fly.to);
+        ringState.target = ringState.angle;
+        ringState.mode = "idle";
+        ringState.landedIndex = landed;
+      }
+    }
+
+    ringRender();
+    if (ringState.mode !== "idle") {
+      ringState.raf = requestAnimationFrame(ringTick);
+    } else {
+      ringState.lastFrame = 0;
+      if (ringState.landedIndex !== undefined) {
+        var landedIdx = ringState.landedIndex;
+        ringState.landedIndex = undefined;
+        ringMarkFound(landedIdx);
+      }
+    }
+  }
+
+  function ringPause() {
+    ringCancelMotion();
+    ringState.wheelAccum = 0;
+    if (ringState.drag) {
+      var dragId = ringState.drag.id;
+      ringState.drag = null;
+      if (ringStageEl) {
+        ringStageEl.classList.remove("is-dragging");
+        if (ringStageEl.hasPointerCapture && ringStageEl.hasPointerCapture(dragId)) {
+          try { ringStageEl.releasePointerCapture(dragId); } catch (error) { /* 已释放 */ }
+        }
+      }
+    }
+    if (ringState.mode !== "idle") {
+      ringState.angle = ringModAngle(ringNearestAngle(ringState.angle));
+      ringState.target = ringState.angle;
+      ringState.vel = 0;
+      ringState.mode = "idle";
+      if (ringState.built) ringRender();
+    }
+  }
+
+  function ringSnapTo(target, carryVel) {
+    ringState.target = target;
+    ringState.mode = "snap";
+    if (!carryVel) ringState.vel = 0;
+    ringKick();
+  }
+
+  /* delta = +1 切到下一张（右侧那张转到正面），-1 上一张 */
+  function ringStepBy(delta) {
+    if (!ringState.built) ensureRingBuilt();
+    if (!ringState.count) return;
+    ringClearFound();
+    var base;
+    if (ringState.mode === "snap") {
+      base = ringState.target;
+    } else if (ringState.mode === "fly") {
+      ringCancelMotion();
+      base = ringNearestAngle(ringState.angle);
+    } else {
+      base = ringNearestAngle(ringState.angle);
+    }
+    ringState.target = base - delta * ringState.step;
+    ringState.vel = 0;
+    if (prefersReducedMotion()) {
+      ringState.angle = ringModAngle(ringState.target);
+      ringState.target = ringState.angle;
+      ringState.mode = "idle";
+      ringRender();
+      return;
+    }
+    ringState.mode = "snap";
+    ringKick();
+  }
+
+  function ringClearFound() {
+    clearTimeout(ringState.foundTimer);
+    ringState.foundTimer = 0;
+    if (ringPanelEl) ringPanelEl.classList.remove("has-found");
+    for (var i = 0; i < ringState.items.length; i++) ringState.items[i].classList.remove("is-found");
+  }
+
+  function ringMarkFound(songIndex) {
+    ringClearFound();
+    var item = ringState.items[songIndex];
+    if (!item) return;
+    void item.offsetWidth;
+    item.classList.add("is-found");
+    if (ringPanelEl) ringPanelEl.classList.add("has-found");
+    ringState.foundTimer = setTimeout(function () {
+      item.classList.remove("is-found");
+      if (ringPanelEl) ringPanelEl.classList.remove("has-found");
+    }, 3800);
+  }
+
+  function ringMarkCopied(item, song) {
+    item.classList.add("is-copied");
+    item.setAttribute("aria-label", "已复制 " + song.title + " — " + song.artist);
+    clearTimeout(item._copiedTimer);
+    item._copiedTimer = setTimeout(function () {
+      item.classList.remove("is-copied");
+      item.setAttribute("aria-label", "复制 " + song.title + " — " + song.artist);
+    }, 1500);
+  }
+
+  /* 电视抽中后把唱片环转到那张封面，落到正面时打聚焦脉冲 */
+  function ringFlyToSong(songIndex) {
+    if (!ringStageEl) return;
+    ensureRingBuilt();
+    if (!ringState.count) return;
+    if (ringStageEl.clientWidth > 0) ringLayout();
+    if (songIndex < 0 || songIndex >= ringState.count) return;
+    ringClearFound();
+    var targetBase = -songIndex * ringState.step;
+    var diff = ringModAngle(targetBase - ringState.angle);
+    var from = ringState.angle;
+    var to = from + diff;
+    if (ringState.drag) {
+      var dragId = ringState.drag.id;
+      ringState.drag = null;
+      ringStageEl.classList.remove("is-dragging");
+      if (ringStageEl.hasPointerCapture && ringStageEl.hasPointerCapture(dragId)) {
+        try { ringStageEl.releasePointerCapture(dragId); } catch (error) { /* 已释放 */ }
+      }
+    }
+    ringCancelMotion();
+    try { ringStageEl.focus({ preventScroll: true }); } catch (error) { /* 忽略 */ }
+    if (prefersReducedMotion() || Math.abs(diff) < 0.01) {
+      ringState.angle = ringModAngle(to);
+      ringState.target = ringState.angle;
+      ringState.mode = "idle";
+      ringRender();
+      ringMarkFound(songIndex);
+      return;
+    }
+    var duration = Math.max(520, Math.min(1500, 420 + Math.abs(diff) * 4.2));
+    ringState.fly = { from: from, to: to, started: 0, duration: duration, songIndex: songIndex };
+    ringState.mode = "fly";
+    ringKick();
+  }
+
+  function ringItemActivate(idx, item) {
+    var song = data.songs[idx];
+    if (!song) return;
+    ringClearFound();
+    if (idx === ringState.front) {
+      copySong(song);
+      ringMarkCopied(item, song);
+      return;
+    }
+    var targetBase = -idx * ringState.step;
+    var diff = ringModAngle(targetBase - ringState.angle);
+    var target = ringState.angle + diff;
+    if (ringState.raf) cancelAnimationFrame(ringState.raf);
+    ringState.raf = 0;
+    ringState.lastFrame = 0;
+    ringState.fly = null;
+    if (prefersReducedMotion() || Math.abs(diff) < 0.01) {
+      ringState.angle = ringModAngle(target);
+      ringState.target = ringState.angle;
+      ringState.vel = 0;
+      ringState.mode = "idle";
+      ringRender();
+      return;
+    }
+    ringState.target = target;
+    ringState.vel = 0;
+    ringState.mode = "snap";
+    ringKick();
+  }
+
+  function ringCopyFront() {
+    var song = data.songs[ringState.front];
+    var item = ringState.items[ringState.front];
+    if (!song || !item) return;
+    copySong(song);
+    ringMarkCopied(item, song);
+  }
+
+  function ringUpdateDrag(event) {
+    var drag = ringState.drag;
+    if (!drag || drag.id !== event.pointerId) return;
+    var dx = event.clientX - drag.startX;
+    var dy = event.clientY - drag.startY;
+    if (!drag.moved) {
+      if (Math.hypot(dx, dy) < 4) return;
+      drag.moved = true;
+      ringState.suppressClick = true;
+      if (ringStageEl) {
+        ringStageEl.classList.add("is-dragging");
+        if (ringStageEl.setPointerCapture) {
+          try { ringStageEl.setPointerCapture(event.pointerId); } catch (error) { /* 忽略 */ }
+        }
+      }
+    }
+    if (event.cancelable) event.preventDefault();
+    ringState.angle = drag.startAngle + dx * ringState.gain;
+    var dt = event.timeStamp - drag.lastT;
+    if (dt > 0) {
+      var inst = (event.clientX - drag.lastX) * ringState.gain / (dt / 1000);
+      drag.v = drag.v * 0.62 + inst * 0.38;
+      drag.lastT = event.timeStamp;
+    }
+    drag.lastX = event.clientX;
+    drag.lastY = event.clientY;
+    ringRender();
+  }
+
+  function onRingPointerDown(event) {
+    if (wallDisplay !== "ring" || currentPage !== "wall") return;
+    if (ringState.drag) return;
+    if (event.button !== 0 || !event.isPrimary) return;
+    if (event.target && event.target.closest && event.target.closest(".ring-arrow")) return;
+    /* 拖动中不聚焦按钮本身也行；这里保持默认焦点行为，点击才触发 click */
+    ringClearFound();
+    ringState.suppressClick = false;
+    ringCancelMotion();
+    ringState.mode = "drag";
+    ringState.drag = {
+      id: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      startAngle: ringState.angle,
+      lastX: event.clientX,
+      lastY: event.clientY,
+      lastT: event.timeStamp,
+      moved: false,
+      v: 0
+    };
+  }
+
+  function onRingPointerMove(event) {
+    if (!ringState.drag) return;
+    ringUpdateDrag(event);
+  }
+
+  function onRingPointerUp(event) {
+    var drag = ringState.drag;
+    if (!drag || drag.id !== event.pointerId) return;
+    ringState.drag = null;
+    if (ringStageEl) {
+      ringStageEl.classList.remove("is-dragging");
+      if (ringStageEl.hasPointerCapture && ringStageEl.hasPointerCapture(event.pointerId)) {
+        try { ringStageEl.releasePointerCapture(event.pointerId); } catch (error) { /* 已释放 */ }
+      }
+    }
+    if (!drag.moved) {
+      ringState.mode = "idle";
+      var nearest = ringNearestAngle(ringState.angle);
+      if (Math.abs(nearest - ringState.angle) > 0.05) {
+        if (prefersReducedMotion()) {
+          ringState.angle = ringModAngle(nearest);
+          ringState.target = ringState.angle;
+          ringState.mode = "idle";
+          ringRender();
+        } else {
+          ringState.target = nearest;
+          ringState.vel = 0;
+          ringState.mode = "snap";
+          ringKick();
+        }
+      }
+      return;
+    }
+    setTimeout(function () { ringState.suppressClick = false; }, 0);
+    var stale = event.timeStamp - drag.lastT > 90;
+    var speed = stale ? 0 : drag.v;
+    if (speed > 820) speed = 820;
+    if (speed < -820) speed = -820;
+    if (prefersReducedMotion() || Math.abs(speed) < 30) {
+      var target = ringNearestAngle(ringState.angle);
+      if (prefersReducedMotion()) {
+        ringState.angle = ringModAngle(target);
+        ringState.target = ringState.angle;
+        ringState.vel = 0;
+        ringState.mode = "idle";
+        ringRender();
+      } else {
+        ringState.vel = 0;
+        ringState.target = target;
+        ringState.mode = "snap";
+        ringKick();
+      }
+      return;
+    }
+    ringState.vel = speed;
+    ringState.mode = "coast";
+    ringKick();
+  }
+
+  function onRingPointerCancel(event) {
+    var drag = ringState.drag;
+    if (!drag || drag.id !== event.pointerId) return;
+    ringState.drag = null;
+    ringCancelMotion();
+    if (ringStageEl) {
+      ringStageEl.classList.remove("is-dragging");
+      if (ringStageEl.hasPointerCapture && ringStageEl.hasPointerCapture(event.pointerId)) {
+        try { ringStageEl.releasePointerCapture(event.pointerId); } catch (error) { /* 已释放 */ }
+      }
+    }
+    ringState.angle = ringModAngle(ringNearestAngle(ringState.angle));
+    ringState.target = ringState.angle;
+    ringState.mode = "idle";
+    ringState.suppressClick = false;
+    ringRender();
+  }
+
+  function onRingWheel(event) {
+    if (wallDisplay !== "ring" || currentPage !== "wall") return;
+    if (event.ctrlKey) return;
+    event.preventDefault();
+    var raw = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+    if (!raw) return;
+    /* 鼠标滚轮一格（deltaMode 行或 |delta| >= 90）固定切一张；
+       触控板的小步连续滚动才累加，避免一格滚轮连跳好几张 */
+    ringState.wheelLastT = event.timeStamp || 0;
+    if (event.deltaMode !== 0 || Math.abs(raw) >= 90) {
+      ringState.wheelAccum = 0;
+      ringStepBy(raw > 0 ? 1 : -1);
+      return;
+    }
+    ringState.wheelAccum += raw;
+    if (Math.abs(ringState.wheelAccum) >= 48) {
+      var dir = ringState.wheelAccum > 0 ? 1 : -1;
+      ringState.wheelAccum = 0;
+      ringStepBy(dir);
+    }
+  }
+
+  function onRingKeyDown(event) {
+    if (wallDisplay !== "ring" || currentPage !== "wall") return;
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      ringStepBy(-1);
+    } else if (event.key === "ArrowRight") {
+      event.preventDefault();
+      ringStepBy(1);
+    } else if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      ringClearFound();
+      ringCopyFront();
+    }
+  }
+
+  function onRingClickCapture(event) {
+    if (ringState.suppressClick) {
+      if (event.detail !== 0) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      ringState.suppressClick = false;
+      return;
+    }
+    if (wallDisplay !== "ring" || currentPage !== "wall") return;
+    var item = event.target && event.target.closest ? event.target.closest(".ring-item") : null;
+    if (!item || !ringOrbitEl || !ringOrbitEl.contains(item)) return;
+    var idx = parseInt(item.dataset.songIndex, 10);
+    if (isNaN(idx)) return;
+    ringItemActivate(idx, item);
+  }
+
+  function ringBindEvents() {
+    if (!ringStageEl) return;
+    ringStageEl.addEventListener("pointerdown", onRingPointerDown);
+    window.addEventListener("pointermove", onRingPointerMove, { passive: false });
+    window.addEventListener("pointerup", onRingPointerUp);
+    window.addEventListener("pointercancel", onRingPointerCancel);
+    ringStageEl.addEventListener("wheel", onRingWheel, { passive: false });
+    ringStageEl.addEventListener("keydown", onRingKeyDown);
+    ringStageEl.addEventListener("click", onRingClickCapture, true);
+    if (ringPrevBtn) {
+      ringPrevBtn.addEventListener("click", function () {
+        ringClearFound();
+        ringStepBy(-1);
+      });
+    }
+    if (ringNextBtn) {
+      ringNextBtn.addEventListener("click", function () {
+        ringClearFound();
+        ringStepBy(1);
+      });
+    }
+    window.addEventListener("blur", function () {
+      if (ringState.drag) onRingPointerCancel({ pointerId: ringState.drag.id });
+    });
+  }
+
+  /* ==========================================================================
+     策展墙：把 36 张封面排成一本可以滚动的展册，九个展间各用一种陈列语言——
+     序章 / 三联画 / 纸上展签 / 胶片长卷 / 叠印拼贴 / 黑胶抽出 / 阶梯 / 印样 / 终章。
+     每首歌只出现一次，全部可点击复制；滚动时逐块揭开，装饰字带轻微视差。
+     ========================================================================== */
+  var curatedBuilt = false;
+  var curatedObserver = null;
+  var curatedParallaxEls = [];
+  var curatedFoundEl = null;
+  var curatedFoundTimer = 0;
+  var curatedScrollRaf = 0;
+
+  function curEsc(value) {
+    return String(value == null ? "" : value).replace(/[&<>"']/g, function (ch) {
+      if (ch === "&") return "&amp;";
+      if (ch === "<") return "&lt;";
+      if (ch === ">") return "&gt;";
+      if (ch === '"') return "&quot;";
+      return "&#39;";
+    });
+  }
+
+  function curLang(song) {
+    return LANG_LABELS[song.lang] || song.lang || "其他";
+  }
+
+  function curArtHTML(song, index) {
+    var img = song.cover
+      ? '<img class="cur-img" src="' + curEsc(song.cover) + '" alt="" loading="' + (index < 10 ? "eager" : "lazy") + '" decoding="async" draggable="false">'
+      : "";
+    return '<span class="cur-art">' + img +
+      '<span class="cur-done" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7"/></svg></span>' +
+      "</span>";
+  }
+
+  function curRoomHead(no, kicker, name, firstIdx, lastIdx) {
+    return '<header class="cur-room__head cur-rv">' +
+      '<span class="cur-room__no">' + pad2(no) + "</span>" +
+      '<span class="cur-room__kicker">' + curEsc(kicker) + "</span>" +
+      '<span class="cur-room__name">' + curEsc(name) + "</span>" +
+      '<span class="cur-room__rule" aria-hidden="true"></span>' +
+      '<span class="cur-room__range">' + pad2(firstIdx + 1) + " — " + pad2(lastIdx + 1) + "</span>" +
+      "</header>";
+  }
+
+  function curPrintHTML(index, extraClass, mini, tape) {
+    var song = data.songs[index];
+    var num = pad2(index + 1);
+    var cap = '<span class="cur-print__cap">' +
+      '<span class="cur-print__title">' + curEsc(song.title) + "</span>" +
+      '<span class="cur-print__sub">' + curEsc(songCredit(song)) + "</span>" +
+      (mini ? "" : '<span class="cur-print__foot"><i>' + curEsc(curLang(song)) + "</i><i>NO. " + num + "</i></span>") +
+      "</span>";
+    return '<button type="button" class="cur-hit cur-print ' + extraClass + '" data-song-index="' + index +
+      '" aria-label="复制 ' + curEsc(song.title) + " — " + curEsc(song.artist) + '">' +
+      (tape ? '<span class="cur-tape" aria-hidden="true"></span>' : "") +
+      curArtHTML(song, index) + cap + "</button>";
+  }
+
+  function curRoomOverture(idx, total) {
+    var song = data.songs[idx];
+    var num = pad2(idx + 1);
+    return '<section class="cur-room cur-room--overture" aria-label="序章">' +
+      '<div class="cur-hero">' +
+        '<span class="cur-hero__ghost" aria-hidden="true" data-cur-speed="-0.14">CURATED</span>' +
+        '<div class="cur-hero__copy">' +
+          '<p class="cur-hero__kicker cur-rv"><i aria-hidden="true"></i>Exhibition · 策展墙</p>' +
+          '<h2 class="cur-hero__title cur-rv" style="--d:1">封面，<br><em>不止</em> <span class="cur-hero__outline">一面</span>。</h2>' +
+          '<p class="cur-hero__lede cur-rv" style="--d:2">同一份歌单，换一种看法。这里按杂志的节奏，把每一张封面装进不同的展间——三联画、纸上展签、胶片、拼贴、黑胶、阶梯、印样，慢慢往下逛。</p>' +
+          '<div class="cur-hero__meta cur-rv" style="--d:3">' +
+            "<span>" + total + " Covers</span><span>9 Rooms</span><span>Scroll <i aria-hidden=\"true\">↓</i></span>" +
+          "</div>" +
+        "</div>" +
+        '<div class="cur-hero__art cur-rv" style="--d:2">' +
+          '<span class="cur-hero__plate" aria-hidden="true"></span>' +
+          '<span class="cur-hero__stamp" aria-hidden="true">CURATED<br>WALL</span>' +
+          '<button type="button" class="cur-hit cur-print cur-print--hero" data-song-index="' + idx +
+            '" aria-label="复制 ' + curEsc(song.title) + " — " + curEsc(song.artist) + '">' +
+            '<span class="cur-hero__no" aria-hidden="true">' + num + "</span>" +
+            curArtHTML(song, idx) +
+            '<span class="cur-print__cap">' +
+              '<span class="cur-print__title">' + curEsc(song.title) + "</span>" +
+              '<span class="cur-print__sub">' + curEsc(songCredit(song)) + "</span>" +
+              '<span class="cur-print__foot"><i>' + curEsc(curLang(song)) + "</i><i>NO. " + num + " / " + pad2(total) + "</i></span>" +
+            "</span>" +
+          "</button>" +
+          '<p class="cur-hero__tip" aria-hidden="true"><i></i>点击封面复制歌名</p>' +
+        "</div>" +
+      "</div>" +
+    "</section>";
+  }
+
+  function curRoomTriptych(list) {
+    var head = curRoomHead(2, "TRIPTYCH", "三联画", list[0], list[list.length - 1]);
+    var cells = "";
+    for (var i = 0; i < list.length; i++) {
+      var idx = list[i];
+      var song = data.songs[idx];
+      var num = pad2(idx + 1);
+      cells += '<div class="cur-trip-cell cur-rv" style="--d:' + (i + 1) + '">' +
+        '<button type="button" class="cur-hit cur-trip' + (i === 1 ? " cur-trip--mid" : "") +
+          '" data-song-index="' + idx + '" aria-label="复制 ' + curEsc(song.title) + " — " + curEsc(song.artist) + '">' +
+          curArtHTML(song, idx) +
+          '<span class="cur-trip__veil" aria-hidden="true"></span>' +
+          '<span class="cur-trip__no" aria-hidden="true">' + num + "</span>" +
+          '<span class="cur-trip__lang" aria-hidden="true">' + curEsc(curLang(song)) + "</span>" +
+          '<span class="cur-trip__copy">' +
+            "<strong>" + curEsc(song.title) + "</strong>" +
+            "<small>" + curEsc(songCredit(song)) + "</small>" +
+            '<i aria-hidden="true">No.' + num + " · 点击复制</i>" +
+          "</span>" +
+        "</button>" +
+      "</div>";
+    }
+    return '<section class="cur-room cur-room--trip" aria-label="三联画">' + head +
+      '<div class="cur-triptych cur-scroll">' + cells + "</div></section>";
+  }
+
+  function curRoomPaper(list) {
+    var head = curRoomHead(3, "CATALOGUE NOTE", "纸上展签", list[0], list[list.length - 1]);
+    var prints = '<div class="cur-paper__print cur-paper__print--main cur-rv" style="--d:1">' +
+      curPrintHTML(list[0], "cur-print--paper", false, false) + "</div>";
+    if (list[1] != null) {
+      prints += '<div class="cur-paper__print cur-paper__print--side cur-rv" style="--d:2">' +
+        curPrintHTML(list[1], "cur-print--mini", true, true) + "</div>";
+    }
+    var range = pad2(list[0] + 1) + (list[1] != null ? " — " + pad2(list[1] + 1) : "");
+    return '<section class="cur-room cur-room--paper" aria-label="纸上展签">' + head +
+      '<div class="cur-paper cur-rv">' +
+        '<div class="cur-paper__copy">' +
+          '<p class="cur-paper__kicker">Kohari Aya · Song List</p>' +
+          '<h3 class="cur-paper__title">有些歌，<br>值得占<br><em>一整页。</em></h3>' +
+          '<p class="cur-paper__lede">有些歌适合待在列表里，有些歌适合被放大。把封面印在纸上，留一点白，像一本旧杂志的跨页——翻到这里，就慢一点。</p>' +
+          '<p class="cur-paper__note"><span>纸上展签</span><span>' + range + "</span></p>" +
+        "</div>" +
+        '<div class="cur-paper__prints">' + prints + "</div>" +
+      "</div>" +
+    "</section>";
+  }
+
+  function curRoomFilm(list, total) {
+    var head = curRoomHead(4, "FILM STRIP", "胶片长卷", list[0], list[list.length - 1]);
+    var frames = "";
+    for (var i = 0; i < list.length; i++) {
+      var idx = list[i];
+      var song = data.songs[idx];
+      var num = pad2(idx + 1);
+      frames += '<button type="button" class="cur-hit cur-frame" data-song-index="' + idx +
+        '" aria-label="复制 ' + curEsc(song.title) + " — " + curEsc(song.artist) + '">' +
+        curArtHTML(song, idx) +
+        '<span class="cur-frame__veil" aria-hidden="true"></span>' +
+        '<span class="cur-frame__mark" aria-hidden="true">' + num + "A</span>" +
+        '<span class="cur-frame__cap"><b>' + curEsc(song.title) + "</b><small>" + curEsc(song.artist) + "</small></span>" +
+      "</button>";
+    }
+    return '<section class="cur-room cur-room--film" aria-label="胶片长卷">' + head +
+      '<div class="cur-film cur-rv">' +
+        '<div class="cur-film__perfs cur-film__perfs--top" aria-hidden="true"></div>' +
+        '<div class="cur-film__row cur-scroll">' + frames + "</div>" +
+        '<div class="cur-film__perfs cur-film__perfs--bottom" aria-hidden="true"></div>' +
+        '<span class="cur-film__label cur-film__label--l" aria-hidden="true">VSL ' + pad2(total) + " · SAFETY FILM</span>" +
+        '<span class="cur-film__label cur-film__label--r" aria-hidden="true">ROLL 02 · ' + pad2(list.length) + " FRAMES</span>" +
+      "</div>" +
+    "</section>";
+  }
+
+  function curRoomCollage(list) {
+    var head = curRoomHead(5, "OVERLAP", "叠印拼贴", list[0], list[list.length - 1]);
+    var items = "";
+    for (var i = 0; i < list.length && i < 4; i++) {
+      items += '<div class="cur-collage__item cur-collage__item--' + (i + 1) + ' cur-rv" style="--d:' + i + '">' +
+        curPrintHTML(list[i], "cur-print--snap", true, true) +
+      "</div>";
+    }
+    return '<section class="cur-room cur-room--collage" aria-label="叠印拼贴">' + head +
+      '<div class="cur-collage">' +
+        '<span class="cur-collage__word" aria-hidden="true" data-cur-speed="0.1">Scrapbook</span>' +
+        items +
+      "</div>" +
+    "</section>";
+  }
+
+  function curRoomVinyl(list) {
+    var head = curRoomHead(6, "VINYL SLEEVE", "黑胶抽出", list[0], list[list.length - 1]);
+    var cells = "";
+    for (var i = 0; i < list.length; i++) {
+      var idx = list[i];
+      var song = data.songs[idx];
+      var num = pad2(idx + 1);
+      cells += '<div class="cur-vinyl__cell cur-rv" style="--d:' + i + '">' +
+        '<span class="cur-vinyl__ghost" aria-hidden="true">' + num + "</span>" +
+        '<div class="cur-vinyl__deck">' +
+          '<span class="cur-vinyl__disc" aria-hidden="true"></span>' +
+          '<button type="button" class="cur-hit cur-sleeve" data-song-index="' + idx +
+            '" aria-label="复制 ' + curEsc(song.title) + " — " + curEsc(song.artist) + '">' +
+            curArtHTML(song, idx) +
+          "</button>" +
+        "</div>" +
+        '<div class="cur-vinyl__cap">' +
+          '<span class="cur-vinyl__idx"><i>' + num + "</i>" + curEsc(curLang(song)) + "</span>" +
+          "<strong>" + curEsc(song.title) + "</strong>" +
+          "<small>" + curEsc(songCredit(song)) + "</small>" +
+          '<span class="cur-vinyl__cue" aria-hidden="true">抽出黑胶 · 点击复制</span>' +
+        "</div>" +
+      "</div>";
+    }
+    return '<section class="cur-room cur-room--vinyl" aria-label="黑胶抽出">' + head +
+      '<div class="cur-vinyl">' + cells + "</div></section>";
+  }
+
+  function curRoomStairs(list) {
+    var head = curRoomHead(7, "STAIRCASE", "阶梯", list[0], list[list.length - 1]);
+    var steps = "";
+    for (var i = 0; i < list.length; i++) {
+      var idx = list[i];
+      var song = data.songs[idx];
+      var num = pad2(idx + 1);
+      steps += '<div class="cur-step cur-rv" style="--i:' + i + "; --d:" + (i + 1) + '">' +
+        '<span class="cur-step__no" aria-hidden="true">' + num + "</span>" +
+        '<span class="cur-step__line" aria-hidden="true"></span>' +
+        '<button type="button" class="cur-hit cur-step__card" data-song-index="' + idx +
+          '" aria-label="复制 ' + curEsc(song.title) + " — " + curEsc(song.artist) + '">' +
+          curArtHTML(song, idx) +
+        "</button>" +
+        '<div class="cur-step__cap"><strong>' + curEsc(song.title) + "</strong><small>" +
+          curEsc(songCredit(song)) + "</small></div>" +
+      "</div>";
+    }
+    return '<section class="cur-room cur-room--stairs" aria-label="阶梯">' + head +
+      '<div class="cur-stairs cur-scroll">' +
+        '<span class="cur-stairs__ghost" aria-hidden="true" data-cur-speed="0.08">Side B</span>' +
+        steps +
+      "</div>" +
+    "</section>";
+  }
+
+  function curRoomContact(list, total) {
+    var head = curRoomHead(8, "CONTACT SHEET", "印样", list[0], list[list.length - 1]);
+    var cells = "";
+    for (var i = 0; i < list.length; i++) {
+      var idx = list[i];
+      var song = data.songs[idx];
+      var num = pad2(idx + 1);
+      var picked = i === 4 || (list.length < 5 && i === list.length - 1);
+      cells += '<div class="cur-sheet__cell cur-rv" style="--d:' + (i % 3 + 1) + '">' +
+        '<button type="button" class="cur-hit cur-proof' + (picked ? " cur-proof--picked" : "") +
+          '" data-song-index="' + idx + '" aria-label="复制 ' + curEsc(song.title) + " — " + curEsc(song.artist) + '">' +
+          curArtHTML(song, idx) +
+          '<span class="cur-proof__cap"><b>' + num + "</b><span>" + curEsc(song.title) +
+            "</span><small>" + curEsc(songCredit(song)) + "</small></span>" +
+        "</button>" +
+      "</div>";
+    }
+    return '<section class="cur-room cur-room--sheet" aria-label="印样">' + head +
+      '<div class="cur-sheet cur-rv">' +
+        '<div class="cur-sheet__head" aria-hidden="true"><span>KOHARI AYA · CONTACT SHEET</span><span>ROLL 03 / ' +
+          pad2(list.length) + " FRAMES</span><span>VSL " + pad2(total) + "</span></div>" +
+        '<div class="cur-sheet__grid">' + cells + "</div>" +
+        '<div class="cur-sheet__foot" aria-hidden="true"><span>▸ 点击任意印样复制歌名</span><span>CURATED WALL · 2026</span></div>' +
+      "</div>" +
+    "</section>";
+  }
+
+  function curRoomOutro(list, total) {
+    var prints = "";
+    for (var i = 0; i < list.length && i < 2; i++) {
+      prints += '<div class="cur-encore__print cur-encore__print--' + (i + 1) + ' cur-rv" style="--d:' + i + '">' +
+        curPrintHTML(list[i], i === 0 ? "cur-print--encore" : "cur-print--encore cur-print--mini", i === 1, false) +
+      "</div>";
+    }
+    return '<section class="cur-room cur-room--outro" aria-label="终章">' +
+      '<div class="cur-encore">' +
+        '<span class="cur-encore__ghost" aria-hidden="true" data-cur-speed="-0.1">ENCORE</span>' +
+        prints +
+        '<div class="cur-encore__copy cur-rv" style="--d:2">' +
+          '<p class="cur-encore__kicker">FIN · 终章</p>' +
+          '<h2 class="cur-encore__title">还没听够？</h2>' +
+          '<p class="cur-encore__lede">按 <kbd>Ctrl</kbd> + <kbd>K</kbd> 摇一首，或者回到歌单慢慢挑。</p>' +
+          '<div class="cur-encore__actions">' +
+            '<button type="button" class="cur-encore__btn" id="curatedOpenPalette"><span>打开抽歌台</span><kbd>Ctrl K</kbd></button>' +
+            '<a class="cur-encore__link" href="?page=songs" data-page-link="songs">回到点歌单 <span aria-hidden="true">→</span></a>' +
+          "</div>" +
+        "</div>" +
+        '<p class="cur-encore__foot" aria-hidden="true">KOHARI AYA · FAN-MADE PLAYLIST · ' + pad2(total) + " CUTS · CURATED WALL</p>" +
+      "</div>" +
+    "</section>";
+  }
+
+  function buildCuratedHTML() {
+    var total = data.songs.length;
+    if (!total) return "";
+    var cursor = 0;
+    function take(n) {
+      var list = [];
+      for (var i = 0; i < n; i++) {
+        if (cursor < total) list.push(cursor++);
+      }
+      return list;
+    }
+    var parts = [];
+    var hero = take(1);
+    if (hero.length) parts.push(curRoomOverture(hero[0], total));
+    var trip = take(3);
+    if (trip.length) parts.push(curRoomTriptych(trip));
+    var paper = take(2);
+    if (paper.length) parts.push(curRoomPaper(paper));
+    var film = take(6);
+    if (film.length) parts.push(curRoomFilm(film, total));
+    var collage = take(4);
+    if (collage.length) parts.push(curRoomCollage(collage));
+    var vinyl = take(4);
+    if (vinyl.length) parts.push(curRoomVinyl(vinyl));
+    var stairs = take(5);
+    if (stairs.length) parts.push(curRoomStairs(stairs));
+    var middle = [];
+    while (cursor < total - 2) middle.push(cursor++);
+    if (middle.length) parts.push(curRoomContact(middle, total));
+    var outro = [];
+    while (cursor < total) outro.push(cursor++);
+    if (outro.length) parts.push(curRoomOutro(outro, total));
+    return parts.join("");
+  }
+
+  function ensureCuratedBuilt() {
+    if (curatedBuilt || !curatedEl) return;
+    curatedBuilt = true;
+    curatedEl.innerHTML = buildCuratedHTML();
+    curatedParallaxEls = Array.prototype.slice.call(curatedEl.querySelectorAll("[data-cur-speed]"));
+    if (typeof IntersectionObserver === "function") {
+      curatedObserver = new IntersectionObserver(function (entries) {
+        for (var i = 0; i < entries.length; i++) {
+          if (!entries[i].isIntersecting) continue;
+          entries[i].target.classList.add("is-in");
+          curatedObserver.unobserve(entries[i].target);
+        }
+      }, { rootMargin: "0px 0px -6% 0px", threshold: 0.06 });
+      var rv = curatedEl.querySelectorAll(".cur-rv");
+      for (var j = 0; j < rv.length; j++) curatedObserver.observe(rv[j]);
+    } else {
+      var all = curatedEl.querySelectorAll(".cur-rv");
+      for (var k = 0; k < all.length; k++) all[k].classList.add("is-in");
+    }
+    curatedEl.addEventListener("click", onCuratedClick);
+    curatedEl.addEventListener("error", onCuratedImgError, true);
+  }
+
+  function onCuratedClick(event) {
+    var target = event.target;
+    if (!target || !target.closest) return;
+    var paletteBtn = target.closest("#curatedOpenPalette");
+    if (paletteBtn && curatedEl.contains(paletteBtn)) {
+      openPalette();
+      return;
+    }
+    var hit = target.closest(".cur-hit");
+    if (!hit || !curatedEl.contains(hit)) return;
+    var idx = parseInt(hit.dataset.songIndex, 10);
+    var song = data.songs[idx];
+    if (!song) return;
+    copySong(song);
+    markCuratedCopied(hit, song);
+  }
+
+  function onCuratedImgError(event) {
+    var img = event.target;
+    if (!img || !img.classList || !img.classList.contains("cur-img")) return;
+    var art = img.closest ? img.closest(".cur-art") : null;
+    if (art) art.classList.add("is-fallback");
+    img.hidden = true;
+  }
+
+  function markCuratedCopied(hit, song) {
+    hit.classList.add("is-copied");
+    hit.setAttribute("aria-label", "已复制 " + song.title + " — " + song.artist);
+    clearTimeout(hit._copiedTimer);
+    hit._copiedTimer = setTimeout(function () {
+      hit.classList.remove("is-copied");
+      hit.setAttribute("aria-label", "复制 " + song.title + " — " + song.artist);
+    }, 1500);
+  }
+
+  function curatedParallax() {
+    if (!curatedParallaxEls.length) return;
+    var reduce = prefersReducedMotion();
+    var vh = window.innerHeight || 1;
+    for (var i = 0; i < curatedParallaxEls.length; i++) {
+      var el = curatedParallaxEls[i];
+      var speed = parseFloat(el.getAttribute("data-cur-speed")) || 0;
+      if (!speed) continue;
+      if (reduce) {
+        el.style.translate = "";
+        continue;
+      }
+      var r = el.getBoundingClientRect();
+      if (r.bottom < -260 || r.top > vh + 260) continue;
+      var p = (r.top + r.height / 2 - vh / 2) / vh;
+      if (p < -1.5) p = -1.5;
+      else if (p > 1.5) p = 1.5;
+      el.style.translate = "0 " + (p * speed * vh).toFixed(1) + "px";
+    }
+  }
+
+  function onCuratedScroll() {
+    if (currentPage !== "wall" || wallDisplay !== "curated") return;
+    if (curatedScrollRaf) return;
+    curatedScrollRaf = requestAnimationFrame(function () {
+      curatedScrollRaf = 0;
+      curatedParallax();
+    });
+  }
+
+  function curatedOnShow() {
+    ensureCuratedBuilt();
+    if (!curatedEl) return;
+    requestAnimationFrame(function () {
+      if (currentPage !== "wall" || wallDisplay !== "curated") return;
+      var vh = window.innerHeight;
+      var nodes = curatedEl.querySelectorAll(".cur-rv:not(.is-in)");
+      for (var i = 0; i < nodes.length; i++) {
+        var r = nodes[i].getBoundingClientRect();
+        if (r.top < vh * 0.92 && r.bottom > 0) {
+          nodes[i].classList.add("is-in");
+          if (curatedObserver) curatedObserver.unobserve(nodes[i]);
+        }
+      }
+      curatedParallax();
+    });
+  }
+
+  function clearCuratedFound() {
+    clearTimeout(curatedFoundTimer);
+    curatedFoundTimer = 0;
+    if (curatedEl) curatedEl.classList.remove("has-found");
+    if (curatedFoundEl) curatedFoundEl.classList.remove("is-found");
+    curatedFoundEl = null;
+  }
+
+  function markCuratedFound(hit) {
+    clearCuratedFound();
+    curatedFoundEl = hit;
+    void hit.offsetWidth;
+    hit.classList.add("is-found");
+    if (curatedEl) curatedEl.classList.add("has-found");
+    curatedFoundTimer = setTimeout(function () {
+      if (curatedFoundEl !== hit) return;
+      hit.classList.remove("is-found");
+      if (curatedEl) curatedEl.classList.remove("has-found");
+      curatedFoundEl = null;
+    }, 3800);
+  }
+
+  /* 电视抽中确认后：把对应封面滚到屏幕正中并打聚焦脉冲；
+     横向展卷（胶片 / 三联画 / 阶梯手机端）先把横向滚动对齐，再纵向平滑落到中心 */
+  function flyToCuratedCover(songIndex, tries) {
+    ensureCuratedBuilt();
+    if (!curatedEl || !curatedPanelEl || curatedPanelEl.hidden) return;
+    var hit = curatedEl.querySelector('.cur-hit[data-song-index="' + songIndex + '"]');
+    if (!hit) {
+      if ((tries || 0) < 24) {
+        requestAnimationFrame(function () { flyToCuratedCover(songIndex, (tries || 0) + 1); });
+      }
+      return;
+    }
+    stopWallFlight();
+    clearCuratedFound();
+    /* 目标外层可能还在待揭开的位移里（translate 26px），先让它直接落位，
+       否则量到的坐标会偏 26px，落定后就对不齐屏幕正中 */
+    var rv = hit.closest ? hit.closest(".cur-rv") : null;
+    if (rv) rv.classList.add("is-in", "is-jump-target");
+    var scroller = hit.closest ? hit.closest(".cur-scroll") : null;
+    if (scroller) {
+      var sr = scroller.getBoundingClientRect();
+      var hr = hit.getBoundingClientRect();
+      var wantLeft = scroller.scrollLeft + (hr.left + hr.width / 2) - (sr.left + sr.width / 2);
+      var maxLeft = Math.max(0, scroller.scrollWidth - scroller.clientWidth);
+      wantLeft = Math.max(0, Math.min(maxLeft, wantLeft));
+      scroller.scrollLeft = wantLeft;
+    }
+    var rect = hit.getBoundingClientRect();
+    if (!(rect.height > 0)) {
+      if ((tries || 0) < 24) {
+        requestAnimationFrame(function () { flyToCuratedCover(songIndex, (tries || 0) + 1); });
+      }
+      return;
+    }
+    var vh = window.innerHeight;
+    var targetY = window.scrollY + rect.top + rect.height / 2 - vh / 2;
+    var maxScroll = Math.max(0, document.documentElement.scrollHeight - vh);
+    targetY = Math.max(0, Math.min(maxScroll, targetY));
+    if (prefersReducedMotion() || Math.abs(targetY - window.scrollY) < 2) {
+      scrollWindowInstant(targetY);
+      markCuratedFound(hit);
+      return;
+    }
+    var startY = window.scrollY;
+    var started = 0;
+    var duration = 880;
+    setInstantWindowScroll(true);
+    wallFlight.active = true;
+    function step(now) {
+      if (!wallFlight.active) { setInstantWindowScroll(false); return; }
+      if (!started) started = now;
+      var t = Math.min(1, (now - started) / duration);
+      var eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      window.scrollTo(0, startY + (targetY - startY) * eased);
+      if (t < 1) {
+        wallFlight.raf = requestAnimationFrame(step);
+      } else {
+        window.scrollTo(0, targetY);
+        setInstantWindowScroll(false);
+        wallFlight.active = false;
+        wallFlight.raf = 0;
+        markCuratedFound(hit);
+      }
+    }
+    wallFlight.raf = requestAnimationFrame(step);
+  }
+
+  window.addEventListener("scroll", onCuratedScroll, { passive: true });
 
   /* ---------- 搜索索引 ----------
      每首歌预生成两套可搜串：原文（标题/歌手/备注/版本/语言）和它的拼音首字母。
@@ -1896,6 +3293,12 @@
   });
   /* hidden 视图里量不到高度，切回歌单或改窗口尺寸后要把偏移重算一次 */
   document.addEventListener("vsl:pagechange", function () {
+    if (currentPage !== "wall") {
+      stopWallDrag();
+      if (wallFlight.active) stopWallFlight();
+      ringPause();
+      clearCuratedFound();
+    }
     syncWallLayout();
     if (!reelState.spinning) reelDraw();
   });
@@ -2387,7 +3790,7 @@
       window.history.pushState({ page: page }, "", url.toString());
     }
 
-    window.scrollTo(0, 0);
+    scrollWindowInstant(0);
     if (opts.animate !== false) playPageEnter(views[page]);
     updateScrollUI();
     /* 换页后卡片宽度变了，飘落带要重新算；画布那边监听这个事件 */
@@ -2745,6 +4148,7 @@
     if (wallFlight.raf) cancelAnimationFrame(wallFlight.raf);
     wallFlight.raf = 0;
     wallFlight.active = false;
+    setInstantWindowScroll(false);
     if (wallEl) wallEl.classList.remove("wall--flying");
   }
 
@@ -2814,7 +4218,7 @@
 
   function startInfiniteCoverFlight(target) {
     if (!target) return;
-    if (window.scrollY) window.scrollTo(0, 0);
+    if (window.scrollY) scrollWindowInstant(0);
     ensureInfinitePool();
     updateInfiniteBlocks();
     /* 墙页在顶栏下方；按浏览器视口正中反算墙内坐标，保证封面落在屏幕正中间 */
@@ -2885,12 +4289,17 @@
       return;
     }
     clearFoundTiles();
+    /* 刚切到墙页时手机磁贴还在播入场位移，直接落定，mount 完再量居中坐标 */
+    if (list && !list.classList.contains("is-ready")) {
+      list.classList.add("is-ready");
+      clearTimeout(wallReadyTimer);
+    }
     var rect = tile.getBoundingClientRect();
     var maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
     var targetY = window.scrollY + rect.top + rect.height / 2 - window.innerHeight / 2;
     targetY = Math.max(0, Math.min(maxScroll, targetY));
     if (prefersReducedMotion() || Math.abs(targetY - window.scrollY) < 1) {
-      window.scrollTo(0, targetY);
+      scrollWindowInstant(targetY);
       markFoundTile(tile);
       return;
     }
@@ -2898,9 +4307,10 @@
     var started = 0;
     var duration = 760;
     stopWallFlight();
+    setInstantWindowScroll(true);
     wallFlight.active = true;
     function step(now) {
-      if (!wallFlight.active) return;
+      if (!wallFlight.active) { setInstantWindowScroll(false); return; }
       if (!started) started = now;
       var t = Math.min(1, (now - started) / duration);
       var eased = 1 - Math.pow(1 - t, 3);
@@ -2910,6 +4320,7 @@
         wallFlight.raf = requestAnimationFrame(step);
       } else {
         window.scrollTo(0, targetY);
+        setInstantWindowScroll(false);
         wallFlight.active = false;
         wallFlight.raf = 0;
         markFoundTile(tile);
@@ -2922,6 +4333,15 @@
     if (songIndex < 0) return;
     stopWallFlight();
     clearFoundTiles();
+    /* 按当前陈列方式定位：唱片环转到正面，策展墙滚到对应展品，无限墙用弹簧镜头居中 */
+    if (wallDisplay === "ring") {
+      ringFlyToSong(songIndex);
+      return;
+    }
+    if (wallDisplay === "curated") {
+      flyToCuratedCover(songIndex, 0);
+      return;
+    }
     if (wallInfiniteActive && wallEl && wallEl.clientWidth > 0) {
       if (ensureInfinitePool()) {
         applyInfiniteCamera();
@@ -2937,11 +4357,13 @@
 
   function flyToSongCover(songIndex) {
     var launch = function () {
-      if ((!wallRendered || (!wallInfiniteActive && !isWallMobile())) && wallEl && wallEl.clientWidth > 0) {
-        renderWall();
+      if (wallDisplay === "infinite") {
+        if ((!wallRendered || (!wallInfiniteActive && !isWallMobile())) && wallEl && wallEl.clientWidth > 0) {
+          renderWall();
+        }
+        syncCurrentTiles();
       }
       currentSongIndex = songIndex;
-      syncCurrentTiles();
       requestAnimationFrame(function () {
         startCoverFlight(songIndex);
       });
@@ -2954,7 +4376,7 @@
       });
       return;
     }
-    if (!wallRendered) renderWall();
+    if (wallDisplay === "infinite" && !wallRendered) renderWall();
     launch();
   }
 

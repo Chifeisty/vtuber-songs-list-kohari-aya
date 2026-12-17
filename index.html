@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN" data-theme="light" data-page="songs">
+<html lang="zh-CN" data-theme="light" data-page="songs" data-wall-display="infinite">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,7 +7,7 @@
   <title>小针彩 · 点歌单</title>
   <link rel="icon" type="image/png" sizes="40x40" href="assets/favicon.png">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=20261217h">
+  <link rel="stylesheet" href="styles.css?v=20261217i">
   <script type="importmap">
   {
     "imports": {
@@ -191,12 +191,55 @@
       </section>
     </section>
 
-    <!-- ============ 海报墙：独立的全屏暗色 Folia 墙 ============
-         与上方亮色点歌单彻底分屏；桌面端按住拖拽无限漫游，手机端纵向拼贴浏览。 -->
+    <!-- ============ 海报墙：独立的全屏暗色页面 ============
+         三种陈列方式（无限墙 / 唱片环 / 策展墙），与亮色点歌单彻底分屏。 -->
     <section class="view view--wall" id="viewWall" data-view="wall" hidden>
-      <section class="wall" data-rail aria-label="唱片封套墙">
+      <div class="wall-modes" id="wallModes" role="tablist" aria-label="海报墙陈列方式">
+        <span class="wall-modes__thumb" aria-hidden="true"></span>
+        <button class="wall-mode is-active" type="button" role="tab" aria-selected="true" aria-controls="wallPanelInfinite" data-wall-mode="infinite" title="无限墙：按住拖拽，在无边的海报墙里漫游">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="10" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="16" width="7" height="4" rx="1"/></svg>
+          <span>无限墙</span>
+        </button>
+        <button class="wall-mode" type="button" role="tab" aria-selected="false" aria-controls="ringPanel" data-wall-mode="ring" title="唱片环：拖动或滚轮旋转立体封面环">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="16.5" rx="8.2" ry="3"/><rect x="8" y="4.6" width="8" height="9.4" rx="1"/><path d="M8 14v2.5M16 14v2.5"/></svg>
+          <span>唱片环</span>
+        </button>
+        <button class="wall-mode" type="button" role="tab" aria-selected="false" aria-controls="curatedPanel" data-wall-mode="curated" title="策展墙：按杂志节奏分九个展间陈列封面">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="9" rx="1"/><rect x="13" y="4" width="7" height="5" rx="1"/><rect x="13" y="11" width="7" height="9" rx="1"/><rect x="4" y="15" width="7" height="5" rx="1"/></svg>
+          <span>策展墙</span>
+        </button>
+      </div>
+
+      <section class="wall" id="wallPanelInfinite" data-rail aria-label="无限海报墙">
         <div class="list" id="list" aria-live="polite"></div>
         <p class="wall__hint" id="wallHint" hidden>按住拖拽 · 无限漫游 · Ctrl+K 搜索抽歌</p>
+      </section>
+
+      <section class="wall-ring" id="ringPanel" hidden aria-label="唱片环">
+        <div class="ring-stage" id="ringStage" tabindex="0" role="application" aria-label="立体唱片环：左右拖动、滚轮或方向键旋转，点正面封面复制歌名">
+          <div class="ring-spot" aria-hidden="true"></div>
+          <div class="ring-floor" aria-hidden="true"></div>
+          <div class="ring-orbit" id="ringOrbit"></div>
+          <button class="ring-arrow ring-arrow--prev" id="ringPrev" type="button" aria-label="上一张">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg>
+          </button>
+          <button class="ring-arrow ring-arrow--next" id="ringNext" type="button" aria-label="下一张">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg>
+          </button>
+          <p class="ring-hint" aria-hidden="true">拖动旋转 · 滚轮 / 方向键切歌 · 点两侧转到正面 · 点正面复制歌名</p>
+        </div>
+        <div class="ring-meta" aria-live="polite">
+          <span class="ring-meta__count"><b id="ringIndex">01</b><i id="ringTotal">/ 36</i></span>
+          <div class="ring-meta__copy">
+            <strong id="ringTitle">—</strong>
+            <span id="ringArtist">—</span>
+          </div>
+          <span class="ring-meta__tip">点击正面封面复制歌名</span>
+        </div>
+      </section>
+
+      <section class="wall-curated" id="curatedPanel" hidden aria-label="策展海报墙">
+        <div class="curated" id="curatedWall"></div>
       </section>
     </section>
 
@@ -414,9 +457,9 @@
     <img src="assets/memes/gan-ma.png" alt="">
   </button>
 
-  <script src="data/pinyin.js?v=20261217h"></script>
-  <script src="data/streamer.js?v=20261217h"></script>
-  <script src="app.js?v=20261217h"></script>
-  <script type="module" src="tv3d.js?v=20261217h"></script>
+  <script src="data/pinyin.js?v=20261217i"></script>
+  <script src="data/streamer.js?v=20261217i"></script>
+  <script src="app.js?v=20261217i"></script>
+  <script type="module" src="tv3d.js?v=20261217i"></script>
 </body>
 </html>
