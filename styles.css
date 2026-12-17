@@ -2531,24 +2531,15 @@ html.scene-transitioning {
   letter-spacing: 0.08em;
 }
 
-/* 抽中后：电视退到后景，提示牌像显像管里弹出来的另一维度窗口 */
-.palette__stage.has-prompt .reel {
-  filter: brightness(0.58) saturate(0.72);
-  transform: scale(0.94);
-}
-
-.palette__stage.has-prompt .palette__stage-hint {
-  opacity: 0;
-}
-
+/* 抽选提示浮在浮层下方的空白处（不遮挡电视）；JS 按对话框底边与视口高度定位 top */
 .tv-prompt {
-  position: absolute;
+  position: fixed;
   left: 50%;
   top: 50%;
   z-index: 6;
-  width: min(86%, 294px);
-  transform: translate(-50%, -50%);
-  padding: 12px 14px 11px;
+  width: min(360px, calc(100vw - 28px));
+  transform: translateX(-50%);
+  padding: 14px 16px 12px;
   border: 2px solid #0b110d;
   border-radius: 3px;
   background:
@@ -2563,8 +2554,8 @@ html.scene-transitioning {
   box-shadow:
     0 0 0 1px rgba(255, 255, 255, 0.25),
     0 0 0 4px rgba(15, 22, 17, 0.55),
-    0 0 36px rgba(160, 255, 196, 0.28),
-    0 26px 52px rgba(0, 0, 0, 0.55),
+    0 0 40px rgba(160, 255, 196, 0.3),
+    0 28px 60px rgba(0, 0, 0, 0.62),
     inset 0 0 28px rgba(38, 66, 46, 0.22);
   will-change: transform, opacity;
 }
@@ -2677,7 +2668,7 @@ html.scene-transitioning {
   -webkit-line-clamp: 2;
   color: #0e1a13;
   font-family: "Fusion Pixel", var(--font);
-  font-size: clamp(19px, 2vw, 25px);
+  font-size: clamp(21px, 2.1vw, 28px);
   font-weight: 700;
   line-height: 1.15;
   letter-spacing: -0.02em;
@@ -2754,36 +2745,36 @@ html.scene-transitioning {
 @keyframes tvPromptIn {
   0% {
     opacity: 0;
-    transform: translate(-50%, -50%) perspective(800px) rotateY(-26deg) rotateX(8deg) scale(0.22);
+    transform: translate(-50%, -34px) perspective(800px) rotateX(16deg) rotateY(-8deg) scale(0.82);
     filter: brightness(2.4) blur(2px);
-    clip-path: inset(42% 0 42% 0);
+    clip-path: inset(34% 0 34% 0);
   }
   45% {
     opacity: 1;
-    transform: translate(-50%, -50%) perspective(800px) rotateY(5deg) rotateX(-2deg) scale(1.05);
-    filter: brightness(1.28);
-    clip-path: inset(3% 0 3% 0);
+    transform: translate(-50%, 5px) perspective(800px) rotateX(-3deg) rotateY(2deg) scale(1.035);
+    filter: brightness(1.26);
+    clip-path: inset(2% 0 2% 0);
   }
   68% {
     opacity: 1;
-    transform: translate(-50%, -50%) perspective(800px) rotateY(-2deg) scale(0.985);
+    transform: translate(-50%, -2px) perspective(800px) rotateX(1deg) scale(0.99);
     filter: brightness(1.06);
     clip-path: inset(0);
   }
   84% {
-    transform: translate(-50%, -50%) perspective(800px) rotateY(1deg) scale(1.008);
+    transform: translate(-50%, 1px) scale(1.006);
   }
   100% {
     opacity: 1;
-    transform: translate(-50%, -50%) perspective(800px) rotateY(0) scale(1);
+    transform: translate(-50%, 0) scale(1);
     filter: brightness(1);
     clip-path: inset(0);
   }
 }
 
 @keyframes tvPromptOut {
-  from { opacity: 1; transform: translate(-50%, -50%) scale(1); filter: brightness(1); }
-  to { opacity: 0; transform: translate(-50%, -50%) translateY(-6px) scale(0.9); filter: brightness(1.6); }
+  from { opacity: 1; transform: translate(-50%, 0) scale(1); filter: brightness(1); }
+  to { opacity: 0; transform: translate(-50%, 10px) scale(0.9); filter: brightness(1.6); }
 }
 
 .palette__search {
@@ -3025,23 +3016,23 @@ html.scene-transitioning {
 @keyframes tvPromptCommit {
   0% {
     opacity: 1;
-    transform: translate(-50%, -50%) scale(1);
+    transform: translate(-50%, 0) scale(1);
     filter: brightness(1);
   }
   30% {
     opacity: 1;
-    transform: translate(-50%, -50%) scale(1.08);
+    transform: translate(-50%, 0) scale(1.06);
     filter: brightness(1.5);
   }
   55% {
     opacity: 1;
-    transform: translate(-50%, -50%) scale(1.02) scaleY(0.55);
+    transform: translate(-50%, 0) scale(1.02) scaleY(0.55);
     filter: brightness(2.2);
     clip-path: inset(40% 0 40% 0);
   }
   100% {
     opacity: 0;
-    transform: translate(-50%, -50%) scale(0.6) scaleY(0.08);
+    transform: translate(-50%, 0) scale(0.6) scaleY(0.08);
     filter: brightness(3);
     clip-path: inset(49% 0 49% 0);
   }

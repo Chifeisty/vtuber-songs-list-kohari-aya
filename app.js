@@ -62,7 +62,6 @@
   var progress = document.getElementById("progress");
   var palette = document.getElementById("palette");
   var paletteDialog = palette.querySelector(".palette__dialog");
-  var paletteStage = palette.querySelector(".palette__stage");
   var paletteInput = document.getElementById("paletteInput");
   var paletteResults = document.getElementById("paletteResults");
   var paletteFooter = palette.querySelector(".palette__footer");
@@ -2540,7 +2539,6 @@
     clearTimeout(tvPromptShowTimer);
     tvPromptOpen = false;
     tvPromptSong = null;
-    if (paletteStage) paletteStage.classList.remove("has-prompt");
     if (immediate || tvPrompt.hidden) {
       tvPrompt.classList.remove("is-in", "is-leaving", "is-committing");
       tvPrompt.hidden = true;
@@ -2554,6 +2552,26 @@
     }, 170);
   }
 
+  /* 提示牌放在浮层下方空白区（不遮挡电视）：按对话框底边和剩余高度居中 */
+  function positionTvPrompt() {
+    if (!tvPrompt || tvPrompt.hidden || !paletteDialog) return;
+    var vw = document.documentElement.clientWidth || window.innerWidth;
+    var vh = window.innerHeight;
+    var dialogRect = paletteDialog.getBoundingClientRect();
+    var promptH = tvPrompt.offsetHeight || 160;
+    var margin = 18;
+    var minTop = dialogRect.bottom + 26;
+    var room = vh - minTop - margin;
+    var top;
+    if (room >= promptH) {
+      top = minTop + (room - promptH) * 0.42;
+    } else {
+      top = Math.max(12, vh - promptH - margin);
+    }
+    tvPrompt.style.left = Math.round(vw / 2) + "px";
+    tvPrompt.style.top = Math.round(top) + "px";
+  }
+
   function showTvPrompt(song) {
     if (!tvPrompt || !palette || palette.hidden || paletteClosing || !song) return;
     clearTimeout(tvPromptShowTimer);
@@ -2564,7 +2582,7 @@
     tvPromptGo.setAttribute("aria-label", "跳转到 " + song.title + " 的封面");
     tvPrompt.hidden = false;
     tvPrompt.classList.remove("is-leaving", "is-in", "is-committing");
-    if (paletteStage) paletteStage.classList.add("has-prompt");
+    positionTvPrompt();
     void tvPrompt.offsetWidth;
     tvPrompt.classList.add("is-in");
     tvPromptOpen = true;
@@ -3083,6 +3101,9 @@
       if (!palette.hidden && !paletteClosing) paletteInput.focus();
     });
   }
+  window.addEventListener("resize", function () {
+    if (tvPromptOpen) positionTvPrompt();
+  }, { passive: true });
 
   palette.querySelector("[data-close]").addEventListener("click", closePalette);
   var openPaletteBtn = document.getElementById("openPaletteBtn");
