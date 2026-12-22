@@ -367,7 +367,7 @@ html[data-theme="night"] .stars {
   fill: currentColor;
 }
 
-/* 顶栏工具：搜索 / 抽歌台（线性图标，抽歌台按钮填主题色，一眼能找到） */
+/* 顶栏工具：搜索 / 命运之轮（线性图标，命运之轮按钮填主题色，一眼能找到） */
 .icon-btn--stroke svg {
   fill: none;
   stroke: currentColor;
@@ -919,7 +919,7 @@ html[data-theme="night"] .stage__poses {
 
 .hint--touch { display: none; }
 
-/* 触屏没有 Ctrl+K：在提示行里给一个可点的入口打开搜索 / 抽歌台 */
+/* 触屏没有 Ctrl+K：在提示行里给一个可点的入口打开搜索 / 命运之轮 */
 .hint__open {
   display: inline;
   padding: 0;
@@ -997,7 +997,7 @@ kbd {
   margin-bottom: 18px;
 }
 
-/* 首屏入口：进入海报墙 + 抽歌台 */
+/* 首屏入口：进入海报墙 + 命运之轮 */
 .hero__actions {
   display: flex;
   flex-wrap: wrap;
@@ -1041,7 +1041,7 @@ kbd {
 
 .wall-cta:hover svg { transform: translateX(3px); }
 
-/* 抽歌台入口：描边胶囊，和粉色海报墙主按钮并排 */
+/* 命运之轮入口：描边胶囊，和粉色海报墙主按钮并排 */
 .reel-cta {
   display: inline-flex;
   align-items: center;
@@ -1373,51 +1373,6 @@ kbd {
   /* 二级菜单是面板右侧滑出的浮层，不能被面板的滚动容器裁掉 */
   overflow: visible;
   max-height: none;
-}
-
-/* 菜单顶部快捷入口：搜索 / 抽歌台，手机端也能一步打开两个面板 */
-.nav-quick {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px;
-  margin-bottom: 4px;
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--border);
-}
-
-.nav-quick__btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 34px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: 9px;
-  background: var(--surface-2);
-  color: var(--text);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
-}
-
-.nav-quick__btn svg {
-  flex: 0 0 14px;
-  width: 14px;
-  height: 14px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.7;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.nav-quick__btn:hover {
-  background: var(--accent-soft);
-  color: var(--accent-deep);
 }
 
 /* 菜单项单行：图标 + 页名（灰色说明文字已去掉）。
@@ -1861,6 +1816,25 @@ kbd {
   cursor: pointer;
 }
 
+/* 平面电视兜底：落定瞬间也来一下显像管闪光 */
+.tv.is-fallback .tv__screen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: #f7ffe8;
+  opacity: 0;
+}
+
+.reel.is-settled .tv.is-fallback .tv__screen::after {
+  animation: crtLockFlash 320ms ease-out both;
+}
+
+@keyframes crtLockFlash {
+  0% { opacity: 0.32; }
+  100% { opacity: 0; }
+}
+
 .reel__track {
   will-change: transform;
 }
@@ -1908,14 +1882,16 @@ kbd {
   font-size: 11px;
 }
 
-/* 落定那一下：中心行再过冲一点，像滚轮卡进齿槽 */
+/* 落定那一下：中心行过冲、回弹一次，像滚轮卡进齿槽 */
 .reel.is-settled .reel__slot.is-center {
-  animation: reelLock 380ms var(--ease-pop) both;
+  animation: reelLock 460ms var(--ease-pop) both;
 }
 
 @keyframes reelLock {
-  0% { transform: scale(1.12); }
-  55% { transform: scale(1.32); }
+  0% { transform: scale(1.08) translateY(2px); }
+  36% { transform: scale(1.34) translateY(-2px); }
+  64% { transform: scale(1.15) translateY(1px); }
+  84% { transform: scale(1.26); }
   100% { transform: scale(1.22); }
 }
 
@@ -2083,15 +2059,6 @@ html[data-page="wall"] .topbar-tool--reel:hover {
   background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 94%, #fff), var(--accent-deep));
   border-color: transparent;
 }
-html[data-page="wall"] .nav-quick { border-bottom-color: rgba(255, 255, 255, 0.1); }
-html[data-page="wall"] .nav-quick__btn {
-  background: rgba(255, 255, 255, 0.07);
-  color: #f8eef4;
-}
-html[data-page="wall"] .nav-quick__btn:hover {
-  background: rgba(255, 255, 255, 0.12);
-  color: var(--accent);
-}
 
 html[data-page="wall"] .nav-sub-toggle { color: rgba(248, 238, 244, 0.55); }
 html[data-page="wall"] .nav-sub-toggle:hover,
@@ -2113,18 +2080,9 @@ html[data-page="wall"] .nav-sub__option.is-selected {
   color: var(--accent);
 }
 
-html[data-page="wall"] .theme-menu__panel {
-  background: #1a1422;
-  border-color: rgba(255, 255, 255, 0.14);
-}
-
-html[data-page="wall"] .theme-menu__label,
-html[data-page="wall"] .theme-option__text i { color: rgba(248, 238, 244, 0.58); }
-html[data-page="wall"] .theme-option { color: #f8eef4; }
-html[data-page="wall"] .theme-option:hover { background: rgba(255, 255, 255, 0.08); }
-html[data-page="wall"] .theme-option.is-current {
-  border-color: rgba(255, 255, 255, 0.2);
-  background: rgba(255, 255, 255, 0.09);
+/* 海报墙里禁止主题切换：墙是独立暗色展厅，顶栏不保留主题入口 */
+html[data-page="wall"] .theme-menu {
+  display: none;
 }
 
 /* 墙页主视图：顶栏在文档流里占住自己的高度，下面整块留给当前陈列 */
@@ -2259,27 +2217,6 @@ html[data-page="wall"][data-wall-display="ring"] {
     linear-gradient(to bottom, transparent 84%, color-mix(in srgb, var(--wall-dark-bg) 90%, transparent) 100%),
     radial-gradient(ellipse at center, transparent 72%, var(--wall-vignette) 100%);
 }
-
-.wall__hint {
-  position: absolute;
-  left: clamp(14px, 2vw, 22px);
-  bottom: clamp(14px, 2vw, 20px);
-  z-index: 4;
-  margin: 0;
-  padding: 6px 10px;
-  background: rgb(var(--wall-shade-rgb) / 72%);
-  color: var(--wall-ink);
-  font-size: 11px;
-  line-height: 1;
-  letter-spacing: 0.12em;
-  white-space: nowrap;
-  pointer-events: none;
-  opacity: 0.82;
-  backdrop-filter: blur(4px);
-  transition: opacity 240ms ease;
-}
-
-.wall--infinite.is-dragging .wall__hint { opacity: 0.3; }
 
 .tile {
   position: relative;
@@ -3873,7 +3810,7 @@ html.scene-transitioning {
 }
 
 /* ==========================================================================
-   抽歌台：独立的全屏抽选房间（3D 电视 + 摇一首 + CRT 抽选结果）
+   命运之轮：独立的全屏抽选房间（3D 电视 + CRT 抽选结果）
    ========================================================================== */
 .reel-room {
   position: fixed;
@@ -4034,104 +3971,7 @@ html.scene-transitioning {
   margin: 0 auto;
 }
 
-.reel-room__controls {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  margin-top: 2px;
-}
-
-.reel-spin {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 44px;
-  padding: 0 11px 0 18px;
-  border: 0;
-  border-radius: 999px;
-  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 94%, #fff), var(--accent-deep));
-  color: #fff;
-  font: inherit;
-  font-size: 13.5px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  cursor: pointer;
-  box-shadow:
-    0 16px 34px -14px rgba(var(--accent-rgb), 0.8),
-    inset 0 1px 0 rgba(255, 255, 255, 0.35);
-  transition: transform 240ms var(--ease), box-shadow 240ms ease, opacity 200ms ease;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.reel-spin svg {
-  width: 17px;
-  height: 17px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.9;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.reel-spin kbd {
-  height: 22px;
-  min-width: 0;
-  padding: 3px 7px;
-  border: 0;
-  border-radius: 999px;
-  background: rgba(12, 8, 16, 0.24);
-  color: #fff;
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  letter-spacing: 0.04em;
-}
-
-.reel-spin:hover {
-  transform: translateY(-2px);
-  box-shadow:
-    0 20px 40px -14px rgba(var(--accent-rgb), 0.9),
-    inset 0 1px 0 rgba(255, 255, 255, 0.4);
-}
-
-.reel-spin:active { transform: translateY(0) scale(0.98); }
-
-.reel-spin:disabled {
-  cursor: progress;
-  opacity: 0.86;
-  transform: none;
-}
-
-.reel-spin.is-spinning svg,
-.reel-spin.is-loading svg { animation: reelSpin 1.4s linear infinite; }
-
-@keyframes reelSpin {
-  to { transform: rotate(360deg); }
-}
-
-.reel-room__hint {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  margin: 0;
-  color: var(--muted);
-  font-size: 10.5px;
-  line-height: 1.5;
-  letter-spacing: 0.06em;
-  text-align: center;
-}
-
-.reel-room__hint span { white-space: nowrap; }
-
-.reel-room__hint span + span::before {
-  content: "·";
-  margin: 0 7px;
-  opacity: 0.55;
-}
-
-/* 关闭 / 确认跳转：确认时 CRT 扫描线收束整个抽歌台 */
+/* 关闭 / 确认跳转：确认时 CRT 扫描线收束整个命运之轮 */
 .reel-room.is-closing,
 .reel-room.is-jumping { pointer-events: none; }
 
@@ -4597,7 +4437,7 @@ html.scene-transitioning {
   to { opacity: 1; }
 }
 
-/* 关闭搜索面板：轻收；确认跳转的 CRT 收束动画归抽歌台 */
+/* 关闭搜索面板：轻收；确认跳转的 CRT 收束动画归命运之轮 */
 .palette.is-closing { pointer-events: none; }
 .palette.is-closing .palette__backdrop { animation: paletteBackdropOut 200ms ease both; }
 .palette.is-closing .palette__dialog { animation: paletteDismiss 220ms cubic-bezier(0.4, 0, 0.2, 1) both; }
@@ -4924,127 +4764,6 @@ html.scene-transitioning {
   color: var(--muted);
 }
 
-.pcards {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-}
-
-.pcard {
-  position: relative;
-  overflow: hidden;
-  padding: clamp(18px, 2.2vw, 26px);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: var(--shadow);
-  transition: opacity var(--dur-2) var(--ease), border-color var(--dur-2) var(--ease);
-}
-
-/* 每张卡片顶部一道色条，跟数据票根同一套语言 */
-.pcard::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto;
-  height: 3px;
-  background: linear-gradient(90deg, var(--accent) 0%, color-mix(in srgb, var(--accent) 22%, transparent) 55%, transparent 100%);
-}
-
-.pcard:hover { border-color: color-mix(in srgb, var(--accent) 42%, var(--border)); }
-
-/* 一张成为焦点，另一张退后半档。父级联动纯 :has()，无 JS 状态 */
-.pcards:has(.pcard:hover) .pcard:not(:hover) { opacity: 0.55; }
-
-.view.is-entering .pcard {
-  animation: fadeUp 560ms var(--ease) both;
-  animation-delay: calc(var(--i, 0) * 55ms + 90ms);
-}
-
-.pcard__title {
-  margin: 0 0 12px;
-  font-size: 14px;
-  font-weight: 700;
-}
-
-/* 正文改成带编号的编辑排版：01/02/03 由 counter 生成，
-   段落之间一条虚线，阅读节奏比一整坨灰字清楚得多 */
-.pcard__body { counter-reset: para; }
-
-.pcard__body p {
-  counter-increment: para;
-  position: relative;
-  margin: 0 0 10px;
-  padding-left: 32px;
-  font-size: 13px;
-  line-height: 1.9;
-  color: var(--muted);
-  text-wrap: pretty;
-}
-
-.pcard__body p::before {
-  content: "0" counter(para);
-  position: absolute;
-  left: 0;
-  top: 2px;
-  font: 10px/1.9 var(--font-mono);
-  letter-spacing: 0.04em;
-  color: var(--accent);
-  opacity: 0.85;
-}
-
-.pcard__body p + p {
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px dashed color-mix(in srgb, var(--accent) 18%, transparent);
-}
-
-.pcard__body p:last-child { margin-bottom: 0; }
-
-.pnotes {
-  display: grid;
-  gap: 0;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  counter-reset: note;
-}
-
-.pnotes li {
-  counter-increment: note;
-  position: relative;
-  display: grid;
-  gap: 3px;
-  padding-left: 32px;
-  padding-bottom: 11px;
-}
-
-.pnotes li::before {
-  content: "0" counter(note);
-  position: absolute;
-  left: 0;
-  top: 2px;
-  font: 10px/1.8 var(--font-mono);
-  letter-spacing: 0.04em;
-  color: var(--accent);
-  opacity: 0.85;
-}
-
-.pnotes li + li {
-  border-top: 1px dashed color-mix(in srgb, var(--accent) 18%, transparent);
-  padding-top: 11px;
-}
-
-.pnotes b {
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.pnotes span {
-  font-size: 12.5px;
-  line-height: 1.8;
-  color: var(--muted);
-}
-
 .pcta {
   display: flex;
   flex-wrap: wrap;
@@ -5215,7 +4934,6 @@ html[data-theme="rhine"] {
   border-radius: 4px;
 }
 
-:where(html[data-theme="rhine"]) .pcard,
 :where(html[data-theme="rhine"]) .pstat {
   box-shadow: inset 0 1px 0 rgba(11, 52, 68, 0.05);
 }
@@ -5259,16 +4977,6 @@ html[data-theme="rhine"] {
   bottom: 6px;
   width: 1px;
   background: linear-gradient(to bottom, rgba(11, 52, 68, 0.26), rgba(11, 52, 68, 0.02));
-}
-
-:where(html[data-theme="rhine"]) .pcard__title::before {
-  content: "";
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  margin-right: 9px;
-  vertical-align: 1px;
-  background: var(--accent);
 }
 
 :where(html[data-theme="rhine"]) .hero__title,
@@ -5394,7 +5102,6 @@ html[data-theme="p5"] .stage__poses {
 
 /* 切角：两条对角各削一刀，这是 P5 的卡片语言 */
 :where(html[data-theme="p5"]) .tile,
-:where(html[data-theme="p5"]) .pcard,
 :where(html[data-theme="p5"]) .pstat,
 :where(html[data-theme="p5"]) .pill,
 :where(html[data-theme="p5"]) .badge,
@@ -5461,7 +5168,6 @@ html[data-theme="p5"] .stage__poses {
   transform: skewX(-24deg);
 }
 
-:where(html[data-theme="p5"]) .pcard,
 :where(html[data-theme="p5"]) .pstat {
   border-color: rgba(247, 243, 236, 0.2);
 }
@@ -5732,17 +5438,6 @@ html[data-theme="p5"] .stage__poses {
   }
   .pstat { padding: 12px 14px; }
 
-  .pcards {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 10px;
-  }
-  .pcard { padding: 16px; }
-  .pcard__body p,
-  .pnotes span {
-    font-size: 12.5px;
-    line-height: 1.85;
-  }
-
   .pcta {
     margin-top: 16px;
     gap: 8px;
@@ -5758,7 +5453,7 @@ html[data-theme="p5"] .stage__poses {
   }
 }
 
-/* 手机窄屏：搜索面板贴顶收窄；抽歌台电视缩到一屏放得下（含下方的 CRT 结果牌） */
+/* 手机窄屏：搜索面板贴顶收窄；命运之轮电视缩到一屏放得下（含下方的 CRT 结果牌） */
 @media (max-width: 760px) {
   .palette {
     padding: 10vh 12px 16px;
@@ -5791,14 +5486,6 @@ html[data-theme="p5"] .stage__poses {
     border-radius: 24px;
   }
   .reel-room__dialog .tv { width: min(72vw, 40vh, 300px); }
-  .reel-room__controls { gap: 8px; }
-  .reel-spin {
-    height: 42px;
-    padding: 0 18px;
-    font-size: 13px;
-  }
-  .reel-spin kbd { display: none; }
-  .reel-room__hint { font-size: 10px; }
   .reel-room__sub { display: none; }
 }
 

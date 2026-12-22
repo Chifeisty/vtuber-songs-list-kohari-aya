@@ -75,7 +75,6 @@
   var tvRoom = document.getElementById("tvRoom");
   var reelRoomDialog = document.getElementById("reelRoomDialog");
   var tvRoomClose = document.getElementById("tvRoomClose");
-  var reelBtnLabel = document.getElementById("reelBtnLabel");
   var toTop = document.getElementById("toTop");
 
   var LANG_LABELS = { jp: "日文", zh: "中文", en: "英文" };
@@ -102,6 +101,7 @@
   var reelRoomJumping = false;
   var reelRoomCloseTimer = 0;
   var reelRoomReturnFocus = null;
+  var reelPendingSpin = false;
   var wallFlight = { raf: 0, active: false, foundTimer: 0 };
 
   /* 品牌色写成 --brand-*，不要直接写 --accent：行内样式优先级最高，
@@ -894,7 +894,6 @@
   var INF_INERTIA = { minSpeed: 60, maxSpeed: 3200, timeConstant: 300, restSpeed: 24 };
 
   var wallEl = document.querySelector(".wall");
-  var wallHint = document.getElementById("wallHint");
 
   var currentSongIndex = -1;
   var wallInfiniteActive = false;
@@ -1300,7 +1299,6 @@
     for (var j = 0; j < infinite.pool.length; j++) list.appendChild(infinite.pool[j].el);
     if (wallEl) wallEl.classList.add("wall--infinite");
     list.classList.add("list--infinite");
-    if (wallHint) wallHint.hidden = false;
     wallMode = "infinite";
     if (ensureInfinitePool()) applyInfiniteCamera();
   }
@@ -1314,7 +1312,6 @@
       list.classList.remove("list--infinite");
       list.style.transform = "";
     }
-    if (wallHint) wallHint.hidden = true;
     for (var i = 0; i < infinite.pool.length; i++) infinite.pool[i].el.hidden = true;
     infinite.map = Object.create(null);
     wallMode = "";
@@ -2795,26 +2792,32 @@
      老虎机式随机选歌：窗口里常驻 7 个槽位，rAF 只改 track 的小数位移；
      整格时才换文案，所以一帧的 DOM 操作数是常数，跟歌单长度无关。
 
-     运动模型参考业界转轮（pixi-reels 的 NORMAL 档：满速 30 槽/秒、加速 ~300ms、
-     末段渐进减速，高速段用运动模糊拖影）：
-       · 巡航速度固定 28 行/秒，不再随随机圈数变快变慢；
-       · 加速 300ms、减速 1400ms；速度对时间走 smoothstep（S 形），
-         位移是速度的积分，加减速接缝处速度连续，起点终点速度均为 0；
-       · 只有正向、不回拉、不过冲；整段由距离决定，最短 5.1 秒。 */
+     速度曲线（位移全部是速度的解析积分，加减速接缝处速度连续、无跳变）：
+       · 220ms 快速起步，峰值 34 行/秒；
+       · 1.5s 长尾减速，速度按 (1-q)^3(1+3q) 从满速滑到 0：
+         前半段吃掉大部分行程，后半段慢慢找槽、滑进结果；
+       · 起点 / 终点加速度也为 0，只有正向、不回拉、不过冲；
+       · 36 首时整段约 4.2–5.3 秒，比旧模型更快也更干脆。 */
   var REEL_SLOTS = 7;               /* 必须是奇数，中间那格才是结果 */
   var REEL_CENTER = (REEL_SLOTS - 1) / 2;
-  var REEL_SPEED = 28;              /* 行/秒（业界 NORMAL 为 30 槽/秒，上限 30） */
-  var REEL_ACCEL_MS = 300;
-  var REEL_DECEL_MS = 1400;
-  var REEL_MIN_MS = 5100;
+  var REEL_SPEED = 34;              /* 峰值行/秒 */
+  var REEL_ACCEL_MS = 220;
+  var REEL_DECEL_MS = 1500;
+  var REEL_MIN_MS = 4200;
   var REEL_ACCEL_S = REEL_ACCEL_MS / 1000;
   var REEL_DECEL_S = REEL_DECEL_MS / 1000;
-  /* 总时长 = 距离/速度 + (加速时长+减速时长)/2；反解出满足最短时长所需的最小距离 */
-  var REEL_MIN_DIST = Math.ceil(REEL_SPEED * (REEL_MIN_MS / 1000 - (REEL_ACCEL_S + REEL_DECEL_S) / 2));
+  /* 减速段速度曲线 g(q)=(1-q)^3(1+3q) 的平均值：∫₀¹ g dq = 0.4 */
+  var REEL_DECEL_AVG = 0.4;
+  function reelTotalSeconds(dist) {
+    return dist / REEL_SPEED + REEL_ACCEL_S / 2 + REEL_DECEL_S * (1 - REEL_DECEL_AVG);
+  }
+  /* 反解满足最短时长所需的最小距离 */
+  var REEL_MIN_DIST = Math.ceil(
+    REEL_SPEED * (REEL_MIN_MS / 1000 - REEL_ACCEL_S / 2 - REEL_DECEL_S * (1 - REEL_DECEL_AVG))
+  );
   var reelEl = document.getElementById("reel");
   var reelTrack = document.getElementById("reelTrack");
   var reelWindow = document.getElementById("reelWindow");
-  var reelBtn = document.getElementById("reelBtn");
   var reelLive = document.getElementById("reelLive");
   var tvEl = document.getElementById("tv");
   var tvBoot = document.getElementById("tvBoot");
@@ -2822,7 +2825,7 @@
   /* Three.js 电视（three + tv3d 约 2MB）不在首屏加载：
      idle 未加载 → loading 预热中 → ready（3D）/ fallback（2D 屏幕兜底） */
   var tv3dState = "idle";
-  var TV3D_MODULE_URL = "./tv3d.js?v=20261217n";
+  var TV3D_MODULE_URL = "./tv3d.js?v=20261217o";
   var reelSlots = [];
   var reelState = {
     pool: INDEX.slice(), /* 电视抽歌始终从完整歌单里抽，不受点歌单筛选影响 */
@@ -2901,30 +2904,27 @@
     }
   }
 
-  /* 速度对时间的 S 曲线：u=0 和 u=1 处斜率都是 0（加减速的接缝不突兀） */
-  function reelSmooth(u) {
-    u = Math.min(1, Math.max(0, u));
-    return u * u * (3 - 2 * u);
-  }
-
   /* 给定经过秒数 elapsed 与总距离 dist（行），返回已滚过的行数（可为小数）。 */
   function reelTravel(elapsed, dist) {
     var v = REEL_SPEED, ta = REEL_ACCEL_S, td = REEL_DECEL_S;
     var accelDist = v * ta * 0.5;
-    var decelDist = v * td * 0.5;
+    var decelDist = v * td * REEL_DECEL_AVG;
     var cruiseDist = Math.max(0, dist - accelDist - decelDist);
     var cruiseTime = cruiseDist / v;
     if (elapsed <= 0) return 0;
     if (elapsed >= ta + cruiseTime + td) return dist;
     if (elapsed < ta) {
       var u = elapsed / ta;
-      /* 速度 = v * smoothstep(u)；积分 = u^3 - u^4/2 */
+      /* 加速：速度 = v * smoothstep(u)，积分 = u^3 - u^4/2 */
       return v * ta * (u * u * u - 0.5 * u * u * u * u);
     }
     if (elapsed < ta + cruiseTime) return accelDist + v * (elapsed - ta);
     var q = (elapsed - ta - cruiseTime) / td;
-    /* 速度 = v * (1 - smoothstep(q))；积分 = q - q^3 + q^4/2 */
-    return accelDist + cruiseDist + v * td * (q - q * q * q + 0.5 * q * q * q * q);
+    /* 减速：速度 = v * (1-q)^3 * (1+3q)，
+       积分 = q - 2q^3 + 2q^4 - 3q^5/5；两端速度与加速度都归零 */
+    return accelDist + cruiseDist + v * td * (
+      q - 2 * q * q * q + 2 * q * q * q * q - 0.6 * q * q * q * q * q
+    );
   }
 
   function syncTvBoot() {
@@ -2933,8 +2933,14 @@
     tvBoot.hidden = !show;
   }
 
-  /* 按需加载 Three.js 电视：进入 / 悬停抽歌台入口时才开始下载；
+  /* 按需加载 Three.js 电视：进入 / 悬停命运之轮入口时才开始下载；
      失败（离线首访、WebGL 不可用等）退回到 2D 屏幕版本，抽选照常可用 */
+  function resumePendingReelSpin() {
+    if (!reelPendingSpin) return;
+    reelPendingSpin = false;
+    if (tvRoom && !tvRoom.hidden && !reelRoomClosing && !reelRoomJumping) spinReel();
+  }
+
   function ensureTv3d() {
     if (tv3dState === "ready" || tv3dState === "fallback") {
       syncTvBoot();
@@ -2943,66 +2949,48 @@
     if (tv3dState === "loading") return;
     tv3dState = "loading";
     syncTvBoot();
-    syncReelButton();
     import(TV3D_MODULE_URL).then(function () {
       if (!window.__tv3d) throw new Error("tv3d unavailable");
       tv3dState = "ready";
       if (tvEl) tvEl.classList.remove("is-fallback");
       if (tvBootLabel) tvBootLabel.textContent = "正在预热电视…";
       syncTvBoot();
-      syncReelButton();
-      if (tvRoom && !tvRoom.hidden) reelDraw();
+      if (tvRoom && !tvRoom.hidden) {
+        reelDraw();
+        resumePendingReelSpin();
+      } else {
+        reelPendingSpin = false;
+      }
     }).catch(function () {
       tv3dState = "fallback";
       if (tvEl) tvEl.classList.add("is-fallback");
       if (tvBootLabel) tvBootLabel.textContent = "已切换到平面电视";
-      var hint = tvRoom ? tvRoom.querySelector(".reel-room__hint") : null;
-      if (hint) hint.innerHTML = "<span>平面电视模式</span><span>点「摇一首」抽歌</span><span>点屏幕复制歌名</span>";
       syncTvBoot();
-      syncReelButton();
       if (tvRoom && !tvRoom.hidden) {
         reelDraw();
         focusReelDialog();
+        resumePendingReelSpin();
+      } else {
+        reelPendingSpin = false;
       }
     });
   }
 
-  function syncReelButton() {
-    if (!reelBtn) return;
-    if (tv3dState === "loading") {
-      reelBtn.disabled = true;
-      reelBtn.classList.remove("is-spinning");
-      reelBtn.classList.add("is-loading");
-      if (reelBtnLabel) reelBtnLabel.textContent = "电视预热中…"; else reelBtn.textContent = "电视预热中…";
-      return;
-    }
-    reelBtn.classList.remove("is-loading");
-    if (reelState.spinning) {
-      reelBtn.disabled = true;
-      reelBtn.classList.add("is-spinning");
-      if (reelBtnLabel) reelBtnLabel.textContent = "抽选中…"; else reelBtn.textContent = "抽选中…";
-    } else {
-      reelBtn.disabled = false;
-      reelBtn.classList.remove("is-spinning");
-      var label = reelState.song ? "再摇一首" : "摇一首";
-      if (reelBtnLabel) reelBtnLabel.textContent = label; else reelBtn.textContent = label;
-    }
-  }
-
-  /* 关闭抽歌台 / 跳转前停在半路：只停动画与按钮状态，不重置抽选结果 */
+  /* 关闭命运之轮 / 跳转前停在半路：停动画和待抽请求，不重置抽选结果 */
   function stopReelSpin() {
     if (reelState.raf) cancelAnimationFrame(reelState.raf);
     reelState.raf = 0;
     reelState.spinning = false;
+    reelPendingSpin = false;
     if (reelTrack) reelTrack.dataset.speed = "0";
     clearTimeout(tvPromptShowTimer);
-    syncReelButton();
   }
 
   function resetReel() {
     if (reelState.raf) cancelAnimationFrame(reelState.raf);
     reelState.raf = 0;
     reelState.spinning = false;
+    reelPendingSpin = false;
     reelState.target = 0;
     reelState.song = null;
     reelState.pos = 0;
@@ -3010,9 +2998,11 @@
     currentSongIndex = -1;
     syncCurrentTiles();
     if (tvPromptOpen || tvPromptShowTimer) hideTvPrompt(true);
-    if (reelEl) reelEl.classList.remove("is-done", "is-settled");
+    if (reelEl) {
+      reelEl.classList.remove("is-done", "is-settled");
+      delete reelEl.dataset.settle;
+    }
     if (reelTrack) reelTrack.dataset.speed = "0";
-    syncReelButton();
     reelDraw();
   }
 
@@ -3027,14 +3017,17 @@
     syncCurrentTiles();
     if (reelEl) {
       reelEl.classList.add("is-done");
+      /* 3D 电视按这个时间戳播落定闪光和机身回弹 */
+      reelEl.dataset.settle = String(
+        window.performance && window.performance.now ? window.performance.now() : Date.now()
+      );
       /* 先撤再加，连抽两次也能重播落定那一下 */
       reelEl.classList.remove("is-settled");
       void reelEl.offsetWidth;
       reelEl.classList.add("is-settled");
     }
-    syncReelButton();
     if (song && reelLive) reelLive.textContent = "抽中：" + song.title + "，" + song.artist;
-    /* 让电视先落定一下，再把 CRT 提示牌弹到抽歌台下方 */
+    /* 让电视先落定一下，再把 CRT 提示牌弹到命运之轮下方 */
     clearTimeout(tvPromptShowTimer);
     if (song && tvRoom && !tvRoom.hidden && !reelRoomClosing && !reelRoomJumping) {
       tvPromptShowTimer = setTimeout(function () {
@@ -3050,6 +3043,8 @@
     }
     if (reelState.spinning || reelRoomClosing || reelRoomJumping) return;
     if (tv3dState === "idle" || tv3dState === "loading") {
+      /* 电视还在预热时按下空格 / 点屏幕：记下来，模块就绪立刻开抽 */
+      reelPendingSpin = true;
       ensureTv3d();
       return;
     }
@@ -3062,7 +3057,7 @@
 
     var len = reelState.pool.length;
     /* 从当前位置续着往前滚。先等概率选最终落点（同曲不连抽），再反推整数格距离：
-       巡航速度保持恒定，总时长只随偏移在约 5.1~6.0 秒间变化。 */
+       峰值速度恒定，总时长随偏移落在约 4.2~5.3 秒。 */
     var from = reelState.pos;
     var ceilFrom = Math.ceil(from);
     var baseIdx = reelMod(ceilFrom + REEL_MIN_DIST, len);
@@ -3080,8 +3075,10 @@
     reelState.whole = -1;
     currentSongIndex = -1;
     syncCurrentTiles();
-    if (reelEl) reelEl.classList.remove("is-done", "is-settled");
-    syncReelButton();
+    if (reelEl) {
+      reelEl.classList.remove("is-done", "is-settled");
+      delete reelEl.dataset.settle;
+    }
     if (reelLive) reelLive.textContent = "";
     /* 开始滚轮后焦点留在对话框上：空格 / 回车不会再触发旧的「跳转」按钮 */
     if (tvRoom && !tvRoom.hidden) focusReelDialog();
@@ -3095,14 +3092,13 @@
       return;
     }
 
-    var started = 0;
-    var lastNow = 0;
+    var started = performance.now();
+    var lastNow = started;
     function tick(now) {
-      if (!started) { started = now; lastNow = now; }
       /* 每帧按当前 target 重算总时长：抽到一半改筛选时 target 会变，动画仍能连续落定 */
       var travelDist = reelState.target - from;
-      var totalMs = (travelDist / REEL_SPEED + (REEL_ACCEL_S + REEL_DECEL_S) / 2) * 1000;
-      var elapsedMs = Math.min(now - started, totalMs);
+      var totalMs = reelTotalSeconds(travelDist) * 1000;
+      var elapsedMs = Math.min(Math.max(0, now - started), totalMs);
       var prevPos = reelState.pos;
       reelState.pos = from + reelTravel(elapsedMs / 1000, travelDist);
       reelDraw();
@@ -3127,9 +3123,13 @@
 
   buildReelSlots();
 
-  if (reelBtn) reelBtn.addEventListener("click", spinReel);
   if (reelWindow) reelWindow.addEventListener("click", function () {
     if (reelEl && reelEl.classList.contains("is-done") && reelState.song) copySong(reelState.song);
+    else spinReel();
+  });
+  /* 3D 电视旋钮点击（tv3d.js 射线命中后派发），与空格 / 点屏幕共用同一抽选逻辑 */
+  document.addEventListener("vsl:reel-spin", function () {
+    if (tvRoom && !tvRoom.hidden) spinReel();
   });
   /* hidden 视图里量不到高度，切回歌单或改窗口尺寸后要把偏移重算一次 */
   document.addEventListener("vsl:pagechange", function () {
@@ -3714,6 +3714,8 @@
     /* 浏览器前进 / 后退触发换页时，全屏面板不能罩在新页面上 */
     if (palette && !palette.hidden) finishPaletteClose();
     if (tvRoom && !tvRoom.hidden) finishReelRoomClose(false);
+    /* 海报墙内禁止主题功能：离开时若菜单还开着，顺手收起 */
+    if (page === "wall" && themePanel && !themePanel.hidden) closeThemeMenu();
     Object.keys(views).forEach(function (id) {
       views[id].hidden = id !== page;
     });
@@ -3810,27 +3812,6 @@
 
     document.getElementById("aboutLede").textContent =
       (data.profile && data.profile.lede) || data.tagline || "";
-
-    var body = document.getElementById("profileBody");
-    body.replaceChildren();
-    ((data.profile && data.profile.paragraphs) || []).forEach(function (text) {
-      var p = document.createElement("p");
-      p.textContent = text;
-      body.appendChild(p);
-    });
-
-    var notes = document.getElementById("profileNotes");
-    notes.replaceChildren();
-    (data.notes || []).forEach(function (note) {
-      var li = document.createElement("li");
-      var title = document.createElement("b");
-      title.textContent = note.title;
-      var text = document.createElement("span");
-      text.textContent = note.text;
-      li.appendChild(title);
-      li.appendChild(text);
-      notes.appendChild(li);
-    });
   }
 
   renderAboutPage();
@@ -3945,7 +3926,7 @@
     animatePaletteHeight(renderPalette);
   }
 
-  /* ---------- 电视抽选提示：CRT 风格确认牌，弹在抽歌台房间下方（不遮挡电视） ---------- */
+  /* ---------- 电视抽选提示：CRT 风格确认牌，弹在命运之轮房间下方（不遮挡电视） ---------- */
   function hideTvPrompt(immediate) {
     if (!tvPrompt) return;
     clearTimeout(tvPromptHideTimer);
@@ -3970,7 +3951,7 @@
     try { reelRoomDialog.focus({ preventScroll: true }); } catch (error) { /* 忽略 */ }
   }
 
-  /* 提示牌放在抽歌台对话框下方空白处：沿对话框中线对齐，不遮住电视与按钮 */
+  /* 提示牌放在命运之轮对话框下方空白处：沿对话框中线对齐，不遮住电视 */
   function positionTvPrompt() {
     if (!tvPrompt || tvPrompt.hidden || !reelRoomDialog) return;
     var vw = document.documentElement.clientWidth || window.innerWidth;
@@ -4064,7 +4045,7 @@
     paletteCloseTimer = setTimeout(finishPaletteClose, 220);
   }
 
-  /* ---------- 抽歌台：独立全屏房间，打开 / 关闭 / 抽中跳转 ---------- */
+  /* ---------- 命运之轮：独立全屏房间，打开 / 关闭 / 抽中跳转 ---------- */
   function openReelRoom() {
     if (!tvRoom) return;
     closeAllDropdowns();
@@ -4135,7 +4116,6 @@
   function reelFocusable() {
     var items = [];
     if (tvRoomClose) items.push(tvRoomClose);
-    if (reelBtn && !reelBtn.disabled) items.push(reelBtn);
     if (tvPromptOpen && tvPrompt && !tvPrompt.hidden) {
       if (tvPromptGo) items.push(tvPromptGo);
       if (tvPromptDismiss) items.push(tvPromptDismiss);
@@ -4525,7 +4505,7 @@
 
   function openPalette() {
     closeAllDropdowns();
-    /* 两个面板不同时开：抽歌台开着时直接收掉，把屏幕让给搜索 */
+    /* 两个面板不同时开：命运之轮开着时直接收掉，把屏幕让给搜索 */
     if (tvRoom && !tvRoom.hidden) finishReelRoomClose(false);
     if (paletteClosing) finishPaletteClose();
     clearTimeout(paletteCloseTimer);
@@ -4587,7 +4567,7 @@
     if (event.key === "Tab") trapPaletteTab(event);
   });
 
-  /* ---------- 抽歌台事件：CRT 结果牌、继续抽、关闭、键盘 ---------- */
+  /* ---------- 命运之轮事件：CRT 结果牌、继续抽、关闭、键盘 ---------- */
   if (tvPromptGo) tvPromptGo.addEventListener("click", confirmTvPick);
   if (tvPromptDismiss) {
     tvPromptDismiss.addEventListener("click", function () {
@@ -4621,7 +4601,7 @@
   var openPaletteBtn = document.getElementById("openPaletteBtn");
   if (openPaletteBtn) openPaletteBtn.addEventListener("click", openPalette);
 
-  /* 所有「搜索 / 抽歌台」入口走同一套打开逻辑（顶栏、导航快捷、首页按钮） */
+  /* 所有「搜索 / 命运之轮」入口走同一套打开逻辑（顶栏、首页按钮、提示行） */
   Array.prototype.forEach.call(document.querySelectorAll("[data-open-search]"), function (btn) {
     btn.addEventListener("click", function (event) {
       event.preventDefault();
@@ -4667,7 +4647,7 @@
       event.preventDefault();
       if (event.repeat) return;
       if (event.shiftKey) {
-        /* Ctrl/Cmd + Shift + K：抽歌台（收尾动画中再按一次则直接重开） */
+        /* Ctrl/Cmd + Shift + K：命运之轮（收尾动画中再按一次则直接重开） */
         if (tvRoom && !tvRoom.hidden) {
           if (reelRoomClosing) {
             finishReelRoomClose(false);
@@ -4776,7 +4756,8 @@
   /* 换肤时那圈"从点到面"的扩散：起点用被点的那一项，
      视线从菜单走向整页，比从按钮中心炸开更连贯 */
   function switchTheme(name, originRect) {
-    if (name === currentTheme()) return;
+    /* 海报墙里禁止主题切换 */
+    if (currentPage === "wall" || name === currentTheme()) return;
     if (isTransitioning) { applyTheme(name); return; }
 
     var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -4847,6 +4828,7 @@
   }
 
   themeToggle.addEventListener("click", function () {
+    if (currentPage === "wall") return;
     if (themePanel.hidden) {
       openThemeMenu();
     } else closeThemeMenu();
@@ -4854,6 +4836,7 @@
 
   themeOptions.forEach(function (btn) {
     btn.addEventListener("click", function () {
+      if (currentPage === "wall") { closeThemeMenu(); return; }
       var next = btn.getAttribute("data-theme-value");
       /* 先量坐标、再收菜单、最后换肤：菜单在快照里就已经是收起状态，
          否则那层圆形扩散会从一张"还开着菜单"的旧快照里长出来，看着像残影 */

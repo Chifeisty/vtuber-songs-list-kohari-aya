@@ -620,6 +620,8 @@ function init() {
   const reelEl = document.getElementById('reel');
   const track = document.getElementById('reelTrack');
   const reelWindow = document.getElementById('reelWindow');
+  const REDUCED_MOTION = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  let lastTextureDraw = 0;
 
   /* 中心行超长文案的跑马灯状态：只在落定静止且 A 方案字号阶梯仍放不下时启动 */
   const MARQUEE_SPEED = 75;        // 纹理像素/秒（约 18 CSS px/秒，滚动字幕可读又不拖沓）
@@ -719,7 +721,7 @@ function init() {
          app.js 每帧把当前速度（行/秒）写进 track.dataset.speed，静止时就是 0。 */
       const speedRows = parseFloat(track.dataset.speed || '0') || 0;
       const settled = !!(reelEl && reelEl.classList.contains('is-done') && speedRows < 0.05);
-      const blurTex = Math.min(rowTexH * 0.55, (speedRows / 60) * rowTexH * 0.5);
+      const blurTex = Math.min(rowTexH * 0.6, (speedRows / 60) * rowTexH * 0.62);
       const blurTaps = blurTex < 2.5 ? 1 : Math.min(11, Math.max(3, Math.round(blurTex / 6)));
       const artistSize = (titleFs) => Math.max(60, Math.round((titleFs * 0.70) / 12) * 12);
       const measure = (str, fs) => {
@@ -932,6 +934,15 @@ function init() {
       ctx.globalAlpha = 1;
     }
 
+    // 落定瞬间显像管闪一下：从 dataset.settle 时间戳衰减到 0，和中心行回弹同一节拍
+    const settleAt = reelEl && reelEl.dataset.settle ? parseFloat(reelEl.dataset.settle) : 0;
+    const sinceSettle = settleAt ? now - settleAt : Infinity;
+    if (!REDUCED_MOTION && sinceSettle >= 0 && sinceSettle < 320) {
+      const k = 1 - sinceSettle / 320;
+      ctx.fillStyle = 'rgba(247,255,232,' + (0.26 * k * k).toFixed(3) + ')';
+      ctx.fillRect(bx, by, bw, bh);
+    }
+
     // 玻璃边缘的暗角，模拟显像管的透光衰减
     const vg = ctx.createRadialGradient(midX, midY, Math.min(bw, bh) * 0.2, midX, midY, Math.max(bw, bh) * 0.72);
     vg.addColorStop(0, 'rgba(34,46,36,0)');
@@ -966,6 +977,7 @@ function init() {
     ctx.fillRect(bx + bw - edge, by, edge, bh);
 
     ctx.restore();
+    lastTextureDraw = now;
     texture.needsUpdate = true;
   }
 
@@ -973,9 +985,27 @@ function init() {
   function loop() {
     requestAnimationFrame(loop);
     if (document.hidden) return;
-    /* 电视藏在独立的抽歌台房间里：收起时不渲染，省掉看不见的 WebGL 帧 */
-    if (canvas.getClientRects().length === 0) return;
+    /* 电视藏在独立的命运之轮房间里：收起时不渲染，省掉看不见的 WebGL 帧 */
+    if (canvas.getClientRects().length === 0) {
+      if (tv.position.y !== 0) tv.position.y = 0;
+      return;
+    }
     const now = performance.now();
+    const settleAt = reelEl && reelEl.dataset.settle ? parseFloat(reelEl.dataset.settle) : 0;
+    const sinceSettle = settleAt ? now - settleAt : Infinity;
+    const speedNow = track ? parseFloat(track.dataset.speed || '0') || 0 : 0;
+    /* 落定时机身极轻的阻尼回弹；高速滚动带一点等幅细颤，和纹理拖影共用速度值 */
+    if (REDUCED_MOTION) {
+      if (tv.position.y !== 0) tv.position.y = 0;
+    } else {
+      let bounce = 0;
+      if (sinceSettle >= 0 && sinceSettle < 520) {
+        const k = sinceSettle / 520;
+        bounce = Math.sin(k * Math.PI * 3) * (1 - k) * (1 - k) * 0.032;
+      }
+      const jitter = speedNow > 1 ? Math.sin(now * 0.055) * 0.0035 * Math.min(1, speedNow / 26) : 0;
+      tv.position.y = bounce + jitter;
+    }
     /* transform / 速度 / 落定状态 / 浮层里的实际尺寸任一变化都要重画；
        停下时速度归零，最后一帧自动清焦 */
     const settledFlag = reelEl && reelEl.classList.contains('is-done') ? '1' : '0';
@@ -983,11 +1013,14 @@ function init() {
       ? reelWindow.clientWidth + 'x' + reelWindow.clientHeight + 'x' + (track && track.firstElementChild ? track.firstElementChild.offsetHeight : 0)
       : '';
     const key = (track
-      ? track.style.transform + '|' + (track.dataset.speed || '0') + '|' + settledFlag
+      ? track.style.transform + '|' + (track.dataset.speed || '0') + '|' + settledFlag + '|' + settleAt
       : '') + '|' + layoutKey;
+    const lockFlashActive = !REDUCED_MOTION && sinceSettle >= 0 && sinceSettle < 330;
     if (key !== lastKey) {
       lastKey = key;
       marquee.key = '';
+      drawScreen(now);
+    } else if (lockFlashActive && now - lastTextureDraw >= 16) {
       drawScreen(now);
     } else if (marquee.active && settledFlag === '1' && now - marquee.lastDraw >= 30) {
       /* 跑马灯只在中心行超长且已落定时运行，约 30fps 重绘纹理 */
@@ -1022,7 +1055,7 @@ function init() {
     const hits = raycaster.intersectObjects(clickTargets, false);
     if (!hits.length) return;
     const action = hits[0].object.userData.action;
-    if (action === 'knob') document.getElementById('reelBtn')?.click();
+    if (action === 'knob') document.dispatchEvent(new CustomEvent('vsl:reel-spin'));
     else if (action === 'screen') document.getElementById('reelWindow')?.click();
   });
 }
