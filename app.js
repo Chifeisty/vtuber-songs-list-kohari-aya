@@ -2825,7 +2825,16 @@
   /* Three.js 电视（three + tv3d 约 2MB）不在首屏加载：
      idle 未加载 → loading 预热中 → ready（3D）/ fallback（2D 屏幕兜底） */
   var tv3dState = "idle";
-  var TV3D_MODULE_URL = "./tv3d.js?v=20261217p";
+  var TV3D_MODULE_URL = "./tv3d.js?v=20261217q";
+  var tv3dPreloadStarted = false;
+  /* 预加载整个电视模块图；显式列出 three 依赖，避免 tv3d.js 解析后再串行发现 */
+  var TV3D_PRELOAD_URLS = [
+    "./assets/three/three.module.js",
+    "./assets/three/three.core.js",
+    "./assets/three/addons/controls/OrbitControls.js",
+    "./assets/three/addons/geometries/RoundedBoxGeometry.js",
+    "./assets/three/addons/environments/RoomEnvironment.js"
+  ];
   var reelSlots = [];
   var reelState = {
     pool: INDEX.slice(), /* 电视抽歌始终从完整歌单里抽，不受点歌单筛选影响 */
@@ -2941,6 +2950,19 @@
     if (tvRoom && !tvRoom.hidden && !reelRoomClosing && !reelRoomJumping) spinReel();
   }
 
+  function preloadTv3dModules() {
+    if (tv3dPreloadStarted) return;
+    tv3dPreloadStarted = true;
+    var head = document.head || document.getElementsByTagName("head")[0];
+    if (!head) return;
+    [TV3D_MODULE_URL].concat(TV3D_PRELOAD_URLS).forEach(function (href) {
+      var link = document.createElement("link");
+      link.rel = "modulepreload";
+      link.href = href;
+      head.appendChild(link);
+    });
+  }
+
   function ensureTv3d() {
     if (tv3dState === "ready" || tv3dState === "fallback") {
       syncTvBoot();
@@ -2949,6 +2971,7 @@
     if (tv3dState === "loading") return;
     tv3dState = "loading";
     syncTvBoot();
+    preloadTv3dModules();
     import(TV3D_MODULE_URL).then(function () {
       if (!window.__tv3d) throw new Error("tv3d unavailable");
       tv3dState = "ready";
@@ -2975,6 +2998,33 @@
       }
     });
   }
+
+  /* 首屏（含图片、字体、脚本）都 load 完并进入空闲后，后台把电视模块与模型预热好；
+     这样点开命运之轮时不用再等 three.js 下载、解析和场景初始化。
+     标签页在后台或窗口失焦（idle）时先不抢带宽，回到前台再继续。 */
+  var tv3dWarmDue = false;
+  function warmTv3dIfIdle() {
+    if (!tv3dWarmDue) return;
+    if (tv3dState !== "idle") {
+      tv3dWarmDue = false;
+      return;
+    }
+    if (document.hidden || idle) return;
+    if (navigator.connection && navigator.connection.saveData) return;
+    tv3dWarmDue = false;
+    ensureTv3d();
+  }
+  function scheduleTv3dWarm() {
+    tv3dWarmDue = true;
+    if (window.requestIdleCallback) {
+      window.requestIdleCallback(warmTv3dIfIdle, { timeout: 1200 });
+    } else {
+      window.setTimeout(warmTv3dIfIdle, 160);
+    }
+  }
+  if (document.readyState === "complete") scheduleTv3dWarm();
+  else window.addEventListener("load", scheduleTv3dWarm, { once: true });
+  document.addEventListener("vsl:idlechange", warmTv3dIfIdle);
 
   /* 关闭命运之轮 / 跳转前停在半路：停动画和待抽请求，不重置抽选结果 */
   function stopReelSpin() {

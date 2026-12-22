@@ -982,14 +982,16 @@ function init() {
   }
 
   let lastKey = null;
+  let rafId = 0;
+  let roomVisible = false;
   function loop() {
-    requestAnimationFrame(loop);
+    rafId = 0;
+    if (!roomVisible) return;
+    rafId = requestAnimationFrame(loop);
     if (document.hidden) return;
-    /* 电视藏在独立的命运之轮房间里：收起时不渲染，省掉看不见的 WebGL 帧 */
-    if (canvas.getClientRects().length === 0) {
-      if (tv.position.y !== 0) tv.position.y = 0;
-      return;
-    }
+    /* 电视藏在独立的命运之轮房间里：收起时由 syncRoomLoop 停掉 rAF，
+       预加载完之后也不会在后台空转 */
+    if (canvas.getClientRects().length === 0) return;
     const now = performance.now();
     const settleAt = reelEl && reelEl.dataset.settle ? parseFloat(reelEl.dataset.settle) : 0;
     const sinceSettle = settleAt ? now - settleAt : Infinity;
@@ -1034,7 +1036,27 @@ function init() {
     document.fonts.load('132px "Fusion Pixel"', '好想你').then(() => drawScreen()).catch(() => {});
     if (document.fonts.ready) document.fonts.ready.then(() => drawScreen()).catch(() => {});
   }
-  loop();
+
+  /* 预加载时房间是 hidden 的，不启动 rAF；等房间打开再跑，关闭即停 */
+  function syncRoomLoop() {
+    const room = document.getElementById('tvRoom');
+    const visible = (!room || !room.hidden) && canvas.getClientRects().length > 0;
+    if (visible === roomVisible) return;
+    roomVisible = visible;
+    if (visible) {
+      lastKey = null;
+      if (!rafId) rafId = requestAnimationFrame(loop);
+    } else {
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = 0;
+      if (tv.position.y !== 0) tv.position.y = 0;
+    }
+  }
+  const tvRoomEl = document.getElementById('tvRoom');
+  if (tvRoomEl && window.MutationObserver) {
+    new MutationObserver(syncRoomLoop).observe(tvRoomEl, { attributes: true, attributeFilter: ['hidden'] });
+  }
+  syncRoomLoop();
 
   window.__tv3d = { camera, clickTargets, renderer, screenMesh, controls };
 
