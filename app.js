@@ -1564,8 +1564,37 @@
     try { saved = window.localStorage.getItem(WALL_DISPLAY_KEY) || ""; } catch (error) { saved = ""; }
     /* 旧版「策展墙」自动接到新的「叠印拼贴」 */
     if (saved === "curated") saved = "collage";
+    /* URL 里的 view 优先（分享 / 刷新 / 直达），并写回记忆 */
+    var fromUrl = wallViewFromUrl();
+    if (fromUrl) {
+      try { window.localStorage.setItem(WALL_DISPLAY_KEY, fromUrl); } catch (error) { /* 忽略 */ }
+      return fromUrl;
+    }
     return WALL_DISPLAYS.indexOf(saved) !== -1 ? saved : "infinite";
   })();
+
+  /* 从 ?view=... 读陈列方式（兼容旧链接的 curated）；没有或不合法返回空串 */
+  function wallViewFromUrl() {
+    try {
+      var raw = new URLSearchParams(window.location.search).get("view") || "";
+      if (raw === "curated") raw = "collage";
+      return WALL_DISPLAYS.indexOf(raw) !== -1 ? raw : "";
+    } catch (error) {
+      return "";
+    }
+  }
+
+  /* 墙页切换陈列方式时只改当前历史记录的 view，不新增后退步骤；
+     这样刷新 / 复制地址 / 前进后退都能回到同一种陈列 */
+  function replaceWallViewInUrl(mode) {
+    try {
+      var url = new URL(window.location.href);
+      if (url.searchParams.get("page") === "wall" && url.searchParams.get("view") === mode) return;
+      url.searchParams.set("page", "wall");
+      url.searchParams.set("view", mode);
+      window.history.replaceState({ page: "wall", view: mode }, "", url.toString());
+    } catch (error) { /* 忽略 */ }
+  }
 
   /* html 上挂了 scroll-behavior: smooth：程序性回到顶部 / 逐帧滚动必须临时关掉它，
      否则每帧 scrollTo 都会变成新的平滑动画，长距离定位会一直追不上目标 */
@@ -1619,9 +1648,13 @@
     }
   }
 
-  function setWallDisplay(mode) {
+  function setWallDisplay(mode, options) {
+    var opts = options || {};
     if (WALL_DISPLAYS.indexOf(mode) === -1) mode = "infinite";
-    if (mode === wallDisplay) return;
+    if (mode === wallDisplay) {
+      if (currentPage === "wall" && opts.syncUrl !== false) replaceWallViewInUrl(mode);
+      return;
+    }
     var prev = wallDisplay;
     wallDisplay = mode;
     try { window.localStorage.setItem(WALL_DISPLAY_KEY, mode); } catch (error) { /* 隐私模式忽略 */ }
@@ -1633,7 +1666,9 @@
       clearFoundTiles();
     }
     applyWallDisplayChrome(true);
+    syncNavTriggerLabel();
     if (currentPage !== "wall") return;
+    if (opts.syncUrl !== false) replaceWallViewInUrl(mode);
     scrollWindowInstant(0);
     if (mode === "infinite") {
       requestAnimationFrame(function () {
@@ -2787,7 +2822,7 @@
   /* Three.js 电视（three + tv3d 约 2MB）不在首屏加载：
      idle 未加载 → loading 预热中 → ready（3D）/ fallback（2D 屏幕兜底） */
   var tv3dState = "idle";
-  var TV3D_MODULE_URL = "./tv3d.js?v=20261217m";
+  var TV3D_MODULE_URL = "./tv3d.js?v=20261217n";
   var reelSlots = [];
   var reelState = {
     pool: INDEX.slice(), /* 电视抽歌始终从完整歌单里抽，不受点歌单筛选影响 */
@@ -3354,6 +3389,25 @@
     collage: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="4.5" width="9" height="9" rx="1"/><rect x="10.5" y="10.5" width="9" height="9" rx="1"/></svg>'
   };
 
+  /* 墙页时左上角触发器直接写出当前陈列方式，例如「海报墙 · 唱片环」；
+     窄屏放不下完整前缀时只留陈列方式，墙图标还在，保存当前模式一目了然 */
+  var compactNavQuery = window.matchMedia ? window.matchMedia("(max-width: 400px)") : null;
+  function syncNavTriggerLabel() {
+    if (!navLabel) return;
+    var label = currentPage && PAGES[currentPage] ? PAGES[currentPage].label : "";
+    var fullLabel = label;
+    if (currentPage === "wall" && WALL_MODE_LABELS[wallDisplay]) {
+      fullLabel = PAGES.wall.label + " · " + WALL_MODE_LABELS[wallDisplay];
+      label = compactNavQuery && compactNavQuery.matches ? WALL_MODE_LABELS[wallDisplay] : fullLabel;
+    }
+    navLabel.textContent = label;
+    if (navTrigger) navTrigger.setAttribute("aria-label", "切换页面，当前：" + fullLabel);
+  }
+  if (compactNavQuery) {
+    if (compactNavQuery.addEventListener) compactNavQuery.addEventListener("change", syncNavTriggerLabel);
+    else if (compactNavQuery.addListener) compactNavQuery.addListener(syncNavTriggerLabel);
+  }
+
   function buildNavOptions() {
     navOptionsEl.replaceChildren();
     Object.keys(PAGES).forEach(function (id) {
@@ -3467,8 +3521,36 @@
   });
 
   function pageFromUrl() {
-    var raw = new URLSearchParams(window.location.search).get("page");
-    return PAGES[raw] ? raw : "songs";
+    try {
+      var params = new URLSearchParams(window.location.search);
+      var raw = params.get("page");
+      if (PAGES[raw]) return raw;
+      /* 只有 ?view=唱片环 的分享链接也直达海报墙 */
+      if (wallViewFromUrl()) return "wall";
+    } catch (error) { /* 忽略 */ }
+    return "songs";
+  }
+
+  /* 地址栏与当前页 / 墙页陈列方式保持一致：新导航用 push，初始载入和前进后退用 replace 补全 */
+  function syncUrlToPage(page, push) {
+    try {
+      var url = new URL(window.location.href);
+      var changed = false;
+      if (page === "songs") {
+        if (url.searchParams.has("page")) { url.searchParams.delete("page"); changed = true; }
+        if (url.searchParams.has("view")) { url.searchParams.delete("view"); changed = true; }
+      } else if (page === "wall") {
+        if (url.searchParams.get("page") !== "wall") { url.searchParams.set("page", "wall"); changed = true; }
+        if (url.searchParams.get("view") !== wallDisplay) { url.searchParams.set("view", wallDisplay); changed = true; }
+      } else {
+        if (url.searchParams.get("page") !== page) { url.searchParams.set("page", page); changed = true; }
+        if (url.searchParams.has("view")) { url.searchParams.delete("view"); changed = true; }
+      }
+      if (!changed) return;
+      var state = { page: page, view: page === "wall" ? wallDisplay : null };
+      if (push) window.history.pushState(state, "", url.toString());
+      else window.history.replaceState(state, "", url.toString());
+    } catch (error) { /* 忽略 */ }
   }
 
   function playPageEnter(el) {
@@ -3636,18 +3718,11 @@
       views[id].hidden = id !== page;
     });
 
-    navLabel.textContent = PAGES[page].label;
+    syncNavTriggerLabel();
     navDropdown.setAttribute("data-page", page);
     root.setAttribute("data-page", page);
     document.title = data.name + " · " + PAGES[page].title;
-    navTrigger.setAttribute("aria-label", "切换页面，当前：" + PAGES[page].label);
-
-    if (opts.push) {
-      var url = new URL(window.location.href);
-      if (page === "songs") url.searchParams.delete("page");
-      else url.searchParams.set("page", page);
-      window.history.pushState({ page: page }, "", url.toString());
-    }
+    syncUrlToPage(page, !!opts.push);
 
     scrollWindowInstant(0);
     if (opts.animate !== false) playPageEnter(views[page]);
@@ -3681,7 +3756,17 @@
   }
 
   window.addEventListener("popstate", function () {
-    setPage(pageFromUrl(), { push: false });
+    var nextPage = pageFromUrl();
+    var nextView = wallViewFromUrl();
+    /* 前进 / 后退到墙页的某一种陈列：先同步状态，再（如需要）换页 */
+    if (nextPage === "wall" && nextView && nextView !== wallDisplay) {
+      setWallDisplay(nextView, { syncUrl: false });
+    }
+    if (nextPage === currentPage) {
+      if (nextPage === "wall" && !nextView) replaceWallViewInUrl(wallDisplay);
+      return;
+    }
+    setPage(nextPage, { push: false });
   });
 
   /* 站内所有 data-page-link 都走同一套切换，键盘/中键仍然交给浏览器 */

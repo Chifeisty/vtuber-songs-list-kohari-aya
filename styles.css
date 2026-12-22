@@ -1322,10 +1322,10 @@ kbd {
   position: relative;
 }
 
-/* 左上角的页面切换器：图标随当前页换，标签写页名。
-   宽度按最长的「炸虾是GOAT」锁死，切页时按钮不再忽长忽短。 */
+/* 左上角的页面切换器：图标随当前页换，标签写页名 / 墙页写「海报墙 · 当前陈列」。
+   宽度按最长的「海报墙 · 叠印拼贴」锁死，切页 / 切陈列时按钮不再忽长忽短。 */
 .dropdown--nav .dropdown__trigger {
-  width: 154px;
+  width: 168px;
   height: 36px;
   padding: 0 10px 0 11px;
   gap: 8px;
@@ -5885,5 +5885,37 @@ html[data-theme="p5"] .stage__poses {
   ::view-transition-old(root),
   ::view-transition-new(root) {
     animation-duration: 0.01ms !important;
+  }
+}
+
+/* 窄屏导航触发器：完整「海报墙 · 叠印拼贴」放不下，让出位置给搜索 / 主题按钮；
+   标签在窄屏只留陈列方式（见 app.js syncNavTriggerLabel 的 400px 断点） */
+@media (max-width: 400px) {
+  .topbar {
+    gap: 8px;
+  }
+  .dropdown--nav .dropdown__trigger {
+    width: 140px;
+    gap: 6px;
+  }
+}
+
+/* 超窄屏（≤359px）：品牌只留小脸标，省下的宽度保证「炸虾是GOAT」与模式名都不被截断 */
+@media (max-width: 359px) {
+  .topbar {
+    padding: 12px;
+  }
+  .topbar__left,
+  .topbar__right {
+    gap: 8px;
+  }
+  .brand {
+    gap: 0;
+    font-size: 0;
+  }
+  .dropdown--nav .dropdown__trigger {
+    width: 140px;
+    padding: 0 8px 0 9px;
+    gap: 6px;
   }
 }
