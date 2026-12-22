@@ -2825,7 +2825,7 @@
   /* Three.js 电视（three + tv3d 约 2MB）不在首屏加载：
      idle 未加载 → loading 预热中 → ready（3D）/ fallback（2D 屏幕兜底） */
   var tv3dState = "idle";
-  var TV3D_MODULE_URL = "./tv3d.js?v=20261217o";
+  var TV3D_MODULE_URL = "./tv3d.js?v=20261217p";
   var reelSlots = [];
   var reelState = {
     pool: INDEX.slice(), /* 电视抽歌始终从完整歌单里抽，不受点歌单筛选影响 */
@@ -3787,31 +3787,216 @@
     setPage(target, { push: true });
   });
 
-  /* ---------- 关于页：本站说明 + 歌单统计 ---------- */
+  /* ---------- 关于页：本站说明 + 歌单统计 + 曲库切片 ---------- */
   var MISSING_ARTIST = "未标注";
 
   function renderAboutPage() {
     /* 歌手数按"能报得出名字的人"算，未标注那几条单独计一栏，
        这样两边的数加起来不会重复，也不会把未标注混成一位歌手 */
-    var artists = {};
+    var artistCounts = Object.create(null);
+    var langCounts = Object.create(null);
     var missing = 0;
     data.songs.forEach(function (song) {
       var artist = String(song.artist || "").trim();
       if (!artist || artist === MISSING_ARTIST) {
         missing += 1;
-        return;
+      } else {
+        artistCounts[artist] = (artistCounts[artist] || 0) + 1;
       }
-      artists[artist] = true;
+      var lang = String(song.lang || "other");
+      langCounts[lang] = (langCounts[lang] || 0) + 1;
     });
 
     document.getElementById("statSongs").textContent = String(data.songs.length);
-    document.getElementById("statArtists").textContent = String(Object.keys(artists).length);
+    document.getElementById("statArtists").textContent = String(Object.keys(artistCounts).length);
     document.getElementById("statMissing").textContent = String(missing);
     document.getElementById("statUpdated").textContent = data.updatedAt || "—";
     document.getElementById("brandHex").textContent = String(data.accent || "#FE688D").toUpperCase();
 
     document.getElementById("aboutLede").textContent =
       (data.profile && data.profile.lede) || data.tagline || "";
+
+    /* 歌手排行：只取有名字的歌手，按出现次数排前五 */
+    var artistList = Object.keys(artistCounts).map(function (name) {
+      return { name: name, count: artistCounts[name] };
+    }).sort(function (a, b) {
+      return b.count - a.count || a.name.localeCompare(b.name, "zh");
+    }).slice(0, 5);
+    var barsEl = document.getElementById("aboutArtistBars");
+    if (barsEl) {
+      barsEl.replaceChildren();
+      var maxArtistCount = artistList.length ? artistList[0].count : 1;
+      artistList.forEach(function (entry, i) {
+        var row = document.createElement("li");
+        row.className = "pchart__row";
+        row.style.setProperty("--i", String(i));
+        var rank = document.createElement("span");
+        rank.className = "pchart__rank";
+        rank.textContent = String(i + 1).padStart(2, "0");
+        var body = document.createElement("div");
+        body.className = "pchart__body";
+        var line = document.createElement("div");
+        line.className = "pchart__line";
+        var name = document.createElement("b");
+        name.className = "pchart__name";
+        name.textContent = entry.name;
+        var countEl = document.createElement("span");
+        countEl.className = "pchart__count";
+        countEl.textContent = entry.count + " 首";
+        line.appendChild(name);
+        line.appendChild(countEl);
+        var bar = document.createElement("span");
+        bar.className = "pchart__bar";
+        bar.setAttribute("aria-hidden", "true");
+        var fill = document.createElement("i");
+        fill.style.width = Math.max(9, Math.round(entry.count / maxArtistCount * 100)) + "%";
+        bar.appendChild(fill);
+        body.appendChild(line);
+        body.appendChild(bar);
+        row.appendChild(rank);
+        row.appendChild(body);
+        barsEl.appendChild(row);
+      });
+      if (!artistList.length) {
+        var empty = document.createElement("li");
+        empty.className = "pchart__empty";
+        empty.textContent = "还没有可排行的歌手，先补几条歌单吧。";
+        barsEl.appendChild(empty);
+      }
+    }
+    var artistFoot = document.getElementById("aboutArtistFoot");
+    if (artistFoot) {
+      artistFoot.textContent = missing
+        ? "另有 " + missing + " 首原唱待补，未计入歌手排行。"
+        : "";
+    }
+
+    /* 语言构成：环形图与图例共用同一份颜色映射，数据里出现未知语言也兜底 */
+    var LANG_MIX = {
+      zh: { label: "中文", color: "var(--accent)" },
+      en: { label: "英文", color: "var(--accent-2)" },
+      jp: { label: "日文", color: "#7b7cf2" }
+    };
+    var langTotal = data.songs.length;
+    var langKeys = Object.keys(langCounts).sort(function (a, b) {
+      return langCounts[b] - langCounts[a] || a.localeCompare(b);
+    });
+    var langStops = [];
+    var langEntries = [];
+    var langOffset = 0;
+    langKeys.forEach(function (key) {
+      var count = langCounts[key] || 0;
+      if (!count || !langTotal) return;
+      var meta = LANG_MIX[key] || { label: LANG_LABELS[key] || key, color: "var(--muted)" };
+      var start = langOffset / langTotal * 100;
+      langOffset += count;
+      var end = langOffset / langTotal * 100;
+      langStops.push(meta.color + " " + start.toFixed(2) + "% " + end.toFixed(2) + "%");
+      langEntries.push({
+        label: meta.label,
+        color: meta.color,
+        count: count,
+        pct: Math.round(count / langTotal * 100)
+      });
+    });
+    var donut = document.getElementById("aboutLangDonut");
+    if (donut) {
+      donut.style.background = langStops.length
+        ? "conic-gradient(" + langStops.join(", ") + ")"
+        : "";
+      donut.setAttribute("aria-label", langEntries.length
+        ? "语言构成：" + langEntries.map(function (entry) {
+          return entry.label + " " + entry.count + " 首";
+        }).join("，")
+        : "语言构成暂无数据");
+    }
+    var langTotalEl = document.getElementById("aboutLangTotal");
+    if (langTotalEl) langTotalEl.textContent = String(langTotal);
+    var langLegend = document.getElementById("aboutLangLegend");
+    if (langLegend) {
+      langLegend.replaceChildren();
+      langEntries.forEach(function (entry) {
+        var li = document.createElement("li");
+        var swatch = document.createElement("i");
+        swatch.className = "pmix__swatch";
+        swatch.style.background = entry.color;
+        swatch.setAttribute("aria-hidden", "true");
+        var label = document.createElement("span");
+        label.className = "pmix__name";
+        label.textContent = entry.label;
+        var value = document.createElement("span");
+        value.className = "pmix__value";
+        var num = document.createElement("b");
+        num.textContent = String(entry.count);
+        var pct = document.createElement("em");
+        pct.textContent = entry.pct + "%";
+        value.appendChild(num);
+        value.appendChild(pct);
+        li.appendChild(swatch);
+        li.appendChild(label);
+        li.appendChild(value);
+        langLegend.appendChild(li);
+      });
+    }
+
+    /* 封面接触印样：从有封面的曲目里等距抽 8 张，换歌单自动更新 */
+    var coverSection = document.getElementById("aboutContacts");
+    var coverRail = document.getElementById("aboutCoverRail");
+    var coverMeta = document.getElementById("aboutCoverMeta");
+    if (coverSection && coverRail) {
+      var withCovers = data.songs.filter(function (song) { return !!song.cover; });
+      var frameCount = Math.min(8, withCovers.length);
+      if (!frameCount) {
+        coverSection.hidden = true;
+      } else {
+        coverRail.replaceChildren();
+        var picked = [];
+        for (var c = 0; c < frameCount; c++) {
+          var idx = frameCount === 1 ? 0 : Math.round(c * (withCovers.length - 1) / (frameCount - 1));
+          picked.push(withCovers[idx]);
+        }
+        picked.forEach(function (song, i) {
+          var fig = document.createElement("figure");
+          fig.className = "pcover";
+          var art = document.createElement("div");
+          art.className = "pcover__art";
+          var fallback = document.createElement("span");
+          fallback.className = "pcover__fallback";
+          fallback.setAttribute("aria-hidden", "true");
+          fallback.textContent = String(song.title || "?").slice(0, 1);
+          var img = document.createElement("img");
+          img.alt = "";
+          img.loading = "lazy";
+          img.decoding = "async";
+          img.width = 240;
+          img.height = 240;
+          img.src = song.cover;
+          img.addEventListener("error", function () {
+            img.hidden = true;
+            art.classList.add("is-empty");
+          });
+          var no = document.createElement("span");
+          no.className = "pcover__no";
+          no.textContent = String(i + 1).padStart(2, "0");
+          no.setAttribute("aria-hidden", "true");
+          art.appendChild(img);
+          art.appendChild(fallback);
+          art.appendChild(no);
+          var cap = document.createElement("figcaption");
+          cap.className = "pcover__cap";
+          var title = document.createElement("b");
+          title.textContent = song.title || "—";
+          var artist = document.createElement("span");
+          artist.textContent = song.artist && song.artist !== MISSING_ARTIST ? song.artist : "原唱待补";
+          cap.appendChild(title);
+          cap.appendChild(artist);
+          fig.appendChild(art);
+          fig.appendChild(cap);
+          coverRail.appendChild(fig);
+        });
+        if (coverMeta) coverMeta.textContent = picked.length + " / " + data.songs.length + " 张";
+      }
+    }
   }
 
   renderAboutPage();

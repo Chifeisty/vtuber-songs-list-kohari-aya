@@ -7,7 +7,7 @@
   <title>小针彩 · 点歌单</title>
   <link rel="icon" type="image/png" sizes="40x40" href="assets/favicon.png">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=20261217o">
+  <link rel="stylesheet" href="styles.css?v=20261217p">
   <script type="importmap">
   {
     "imports": {
@@ -347,6 +347,50 @@
           </div>
         </div>
 
+        <!-- 曲库切片：数字从 data.songs 现算，换歌单不用回来改页面 -->
+        <section class="patlas" aria-labelledby="atlasTitle">
+          <header class="patlas__head">
+            <div>
+              <p class="patlas__kicker">COLLECTION ATLAS</p>
+              <h2 class="patlas__title" id="atlasTitle">曲库切片</h2>
+            </div>
+            <p class="patlas__note">数字由当前歌单实时计算</p>
+          </header>
+          <div class="patlas__grid">
+            <article class="pchart" aria-labelledby="pchartTitle">
+              <header class="pchart__head">
+                <h3 id="pchartTitle">出现最多的歌手</h3>
+                <span>TOP 5</span>
+              </header>
+              <ol class="pchart__list" id="aboutArtistBars"></ol>
+              <p class="pchart__foot" id="aboutArtistFoot"></p>
+            </article>
+            <article class="pmix" aria-labelledby="pmixTitle">
+              <header class="pchart__head">
+                <h3 id="pmixTitle">语言构成</h3>
+                <span>LANGUAGE MIX</span>
+              </header>
+              <div class="pmix__body">
+                <div class="pmix__donut" id="aboutLangDonut" role="img" aria-label="语言构成">
+                  <span class="pmix__donut-center"><b id="aboutLangTotal">0</b><i>首</i></span>
+                </div>
+                <ul class="pmix__legend" id="aboutLangLegend"></ul>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section class="pcontact" id="aboutContacts" aria-labelledby="contactTitle">
+          <header class="pcontact__head">
+            <div>
+              <p class="patlas__kicker">CONTACT SHEET</p>
+              <h2 class="pcontact__title" id="contactTitle">封面接触印样</h2>
+            </div>
+            <span class="pcontact__meta" id="aboutCoverMeta"></span>
+          </header>
+          <div class="pcontact__rail" id="aboutCoverRail"></div>
+        </section>
+
         <div class="pcta">
           <a class="pcta__btn" href="?page=songs" data-page-link="songs">
             去点歌
@@ -462,9 +506,9 @@
     <img src="assets/memes/gan-ma.png" alt="">
   </button>
 
-  <script src="data/pinyin.js?v=20261217o"></script>
-  <script src="data/streamer.js?v=20261217o"></script>
-  <script src="app.js?v=20261217o"></script>
+  <script src="data/pinyin.js?v=20261217p"></script>
+  <script src="data/streamer.js?v=20261217p"></script>
+  <script src="app.js?v=20261217p"></script>
   <!-- Three.js 电视由 app.js 在打开 / 悬停命运之轮时按需 import("./tv3d.js")，首屏不加载 three -->
 </body>
 </html>
