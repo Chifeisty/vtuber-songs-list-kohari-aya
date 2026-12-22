@@ -2780,8 +2780,14 @@
   var reelTrack = document.getElementById("reelTrack");
   var reelWindow = document.getElementById("reelWindow");
   var reelBtn = document.getElementById("reelBtn");
-  var reelCopy = document.getElementById("reelCopy");
   var reelLive = document.getElementById("reelLive");
+  var tvEl = document.getElementById("tv");
+  var tvBoot = document.getElementById("tvBoot");
+  var tvBootLabel = document.getElementById("tvBootLabel");
+  /* Three.js 电视（three + tv3d 约 2MB）不在首屏加载：
+     idle 未加载 → loading 预热中 → ready（3D）/ fallback（2D 屏幕兜底） */
+  var tv3dState = "idle";
+  var TV3D_MODULE_URL = "./tv3d.js?v=20261217m";
   var reelSlots = [];
   var reelState = {
     pool: INDEX.slice(), /* 电视抽歌始终从完整歌单里抽，不受点歌单筛选影响 */
@@ -2886,8 +2892,56 @@
     return accelDist + cruiseDist + v * td * (q - q * q * q + 0.5 * q * q * q * q);
   }
 
+  function syncTvBoot() {
+    if (!tvBoot) return;
+    var show = tv3dState === "loading" && tvRoom && !tvRoom.hidden;
+    tvBoot.hidden = !show;
+  }
+
+  /* 按需加载 Three.js 电视：进入 / 悬停抽歌台入口时才开始下载；
+     失败（离线首访、WebGL 不可用等）退回到 2D 屏幕版本，抽选照常可用 */
+  function ensureTv3d() {
+    if (tv3dState === "ready" || tv3dState === "fallback") {
+      syncTvBoot();
+      return;
+    }
+    if (tv3dState === "loading") return;
+    tv3dState = "loading";
+    syncTvBoot();
+    syncReelButton();
+    import(TV3D_MODULE_URL).then(function () {
+      if (!window.__tv3d) throw new Error("tv3d unavailable");
+      tv3dState = "ready";
+      if (tvEl) tvEl.classList.remove("is-fallback");
+      if (tvBootLabel) tvBootLabel.textContent = "正在预热电视…";
+      syncTvBoot();
+      syncReelButton();
+      if (tvRoom && !tvRoom.hidden) reelDraw();
+    }).catch(function () {
+      tv3dState = "fallback";
+      if (tvEl) tvEl.classList.add("is-fallback");
+      if (tvBootLabel) tvBootLabel.textContent = "已切换到平面电视";
+      var hint = tvRoom ? tvRoom.querySelector(".reel-room__hint") : null;
+      if (hint) hint.innerHTML = "<span>平面电视模式</span><span>点「摇一首」抽歌</span><span>点屏幕复制歌名</span>";
+      syncTvBoot();
+      syncReelButton();
+      if (tvRoom && !tvRoom.hidden) {
+        reelDraw();
+        focusReelDialog();
+      }
+    });
+  }
+
   function syncReelButton() {
     if (!reelBtn) return;
+    if (tv3dState === "loading") {
+      reelBtn.disabled = true;
+      reelBtn.classList.remove("is-spinning");
+      reelBtn.classList.add("is-loading");
+      if (reelBtnLabel) reelBtnLabel.textContent = "电视预热中…"; else reelBtn.textContent = "电视预热中…";
+      return;
+    }
+    reelBtn.classList.remove("is-loading");
     if (reelState.spinning) {
       reelBtn.disabled = true;
       reelBtn.classList.add("is-spinning");
@@ -2922,7 +2976,6 @@
     syncCurrentTiles();
     if (tvPromptOpen || tvPromptShowTimer) hideTvPrompt(true);
     if (reelEl) reelEl.classList.remove("is-done", "is-settled");
-    if (reelCopy) reelCopy.hidden = true;
     if (reelTrack) reelTrack.dataset.speed = "0";
     syncReelButton();
     reelDraw();
@@ -2945,7 +2998,6 @@
       reelEl.classList.add("is-settled");
     }
     syncReelButton();
-    if (reelCopy) reelCopy.hidden = !song;
     if (song && reelLive) reelLive.textContent = "抽中：" + song.title + "，" + song.artist;
     /* 让电视先落定一下，再把 CRT 提示牌弹到抽歌台下方 */
     clearTimeout(tvPromptShowTimer);
@@ -2962,6 +3014,10 @@
       return;
     }
     if (reelState.spinning || reelRoomClosing || reelRoomJumping) return;
+    if (tv3dState === "idle" || tv3dState === "loading") {
+      ensureTv3d();
+      return;
+    }
     clearTimeout(tvPromptShowTimer);
     hideTvPrompt(true);
     /* 新一轮抽选开始：把墙上上一轮留下的描边 / 压暗先清掉 */
@@ -2990,7 +3046,6 @@
     currentSongIndex = -1;
     syncCurrentTiles();
     if (reelEl) reelEl.classList.remove("is-done", "is-settled");
-    if (reelCopy) reelCopy.hidden = true;
     syncReelButton();
     if (reelLive) reelLive.textContent = "";
     /* 开始滚轮后焦点留在对话框上：空格 / 回车不会再触发旧的「跳转」按钮 */
@@ -3038,9 +3093,6 @@
   buildReelSlots();
 
   if (reelBtn) reelBtn.addEventListener("click", spinReel);
-  if (reelCopy) reelCopy.addEventListener("click", function () {
-    if (reelState.song) copySong(reelState.song);
-  });
   if (reelWindow) reelWindow.addEventListener("click", function () {
     if (reelEl && reelEl.classList.contains("is-done") && reelState.song) copySong(reelState.song);
   });
@@ -3951,6 +4003,8 @@
     ringClearFound();
     clearCollageFound();
     resetReel();
+    ensureTv3d();
+    syncTvBoot();
     requestAnimationFrame(function () {
       if (tvRoom.hidden) return;
       reelDraw();
@@ -4494,6 +4548,9 @@
       event.preventDefault();
       openReelRoom();
     });
+    /* 悬停 / 聚焦入口时提前把电视模块拉下来，真正点开时不用等 */
+    btn.addEventListener("pointerenter", ensureTv3d, { passive: true });
+    btn.addEventListener("focus", ensureTv3d);
   });
 
   search.addEventListener("compositionstart", function () {

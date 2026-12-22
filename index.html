@@ -7,7 +7,7 @@
   <title>小针彩 · 点歌单</title>
   <link rel="icon" type="image/png" sizes="40x40" href="assets/favicon.png">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=20261217l">
+  <link rel="stylesheet" href="styles.css?v=20261217m">
   <script type="importmap">
   {
     "imports": {
@@ -439,6 +439,11 @@
             <div class="tv__screen" id="reelWindow" aria-hidden="true">
               <div class="reel__track" id="reelTrack"></div>
             </div>
+            <!-- Three.js 电视按需加载：打开 / 悬停抽歌台时才点亮，加载期间显示预热占位 -->
+            <div class="tv__boot" id="tvBoot" hidden aria-hidden="true">
+              <span class="tv__boot-dot"></span>
+              <b id="tvBootLabel">正在预热电视…</b>
+            </div>
           </div>
           <p class="sr-only" id="reelLive" aria-live="polite"></p>
         </section>
@@ -487,9 +492,9 @@
     <img src="assets/memes/gan-ma.png" alt="">
   </button>
 
-  <script src="data/pinyin.js?v=20261217l"></script>
-  <script src="data/streamer.js?v=20261217l"></script>
-  <script src="app.js?v=20261217l"></script>
-  <script type="module" src="tv3d.js?v=20261217l"></script>
+  <script src="data/pinyin.js?v=20261217m"></script>
+  <script src="data/streamer.js?v=20261217m"></script>
+  <script src="app.js?v=20261217m"></script>
+  <!-- Three.js 电视由 app.js 在打开 / 悬停抽歌台时按需 import("./tv3d.js")，首屏不加载 three -->
 </body>
 </html>
