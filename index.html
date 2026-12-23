@@ -193,7 +193,50 @@
           </div>
         </div>
 
-        <div class="tracklist" id="songList" aria-live="polite"></div>
+        <div class="tracklist" id="songList" aria-live="polite">
+          <!-- 首屏骨架：HTML 解析出来就撑住列表结构，避免数据/脚本还没到时
+               页面只剩页眉和页脚。app.js 首次 render() 会 replaceChildren 整体替换。 -->
+          <div class="track track--skeleton" aria-hidden="true" style="--i:0;--w1:64%;--w2:42%">
+            <span class="sk sk--idx"></span><span class="sk sk--cover"></span>
+            <span class="track__main"><span class="sk sk--title"></span><span class="sk sk--artist"></span></span>
+            <span class="sk sk--tag"></span><span class="sk sk--copy"></span>
+          </div>
+          <div class="track track--skeleton" aria-hidden="true" style="--i:1;--w1:78%;--w2:50%">
+            <span class="sk sk--idx"></span><span class="sk sk--cover"></span>
+            <span class="track__main"><span class="sk sk--title"></span><span class="sk sk--artist"></span></span>
+            <span class="sk sk--tag"></span><span class="sk sk--copy"></span>
+          </div>
+          <div class="track track--skeleton" aria-hidden="true" style="--i:2;--w1:56%;--w2:38%">
+            <span class="sk sk--idx"></span><span class="sk sk--cover"></span>
+            <span class="track__main"><span class="sk sk--title"></span><span class="sk sk--artist"></span></span>
+            <span class="sk sk--tag"></span><span class="sk sk--copy"></span>
+          </div>
+          <div class="track track--skeleton" aria-hidden="true" style="--i:3;--w1:72%;--w2:46%">
+            <span class="sk sk--idx"></span><span class="sk sk--cover"></span>
+            <span class="track__main"><span class="sk sk--title"></span><span class="sk sk--artist"></span></span>
+            <span class="sk sk--tag"></span><span class="sk sk--copy"></span>
+          </div>
+          <div class="track track--skeleton" aria-hidden="true" style="--i:4;--w1:60%;--w2:52%">
+            <span class="sk sk--idx"></span><span class="sk sk--cover"></span>
+            <span class="track__main"><span class="sk sk--title"></span><span class="sk sk--artist"></span></span>
+            <span class="sk sk--tag"></span><span class="sk sk--copy"></span>
+          </div>
+          <div class="track track--skeleton" aria-hidden="true" style="--i:5;--w1:82%;--w2:36%">
+            <span class="sk sk--idx"></span><span class="sk sk--cover"></span>
+            <span class="track__main"><span class="sk sk--title"></span><span class="sk sk--artist"></span></span>
+            <span class="sk sk--tag"></span><span class="sk sk--copy"></span>
+          </div>
+          <div class="track track--skeleton" aria-hidden="true" style="--i:6;--w1:52%;--w2:44%">
+            <span class="sk sk--idx"></span><span class="sk sk--cover"></span>
+            <span class="track__main"><span class="sk sk--title"></span><span class="sk sk--artist"></span></span>
+            <span class="sk sk--tag"></span><span class="sk sk--copy"></span>
+          </div>
+          <div class="track track--skeleton" aria-hidden="true" style="--i:7;--w1:69%;--w2:48%">
+            <span class="sk sk--idx"></span><span class="sk sk--cover"></span>
+            <span class="track__main"><span class="sk sk--title"></span><span class="sk sk--artist"></span></span>
+            <span class="sk sk--tag"></span><span class="sk sk--copy"></span>
+          </div>
+        </div>
 
         <div class="empty" id="empty" hidden>
           <div class="empty__eyes" aria-hidden="true"><span></span><span></span></div>
