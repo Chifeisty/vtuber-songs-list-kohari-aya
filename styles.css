@@ -3595,14 +3595,14 @@ html[data-page="wall"][data-wall-display="ring"] {
   transform: none;
 }
 
-/* 宽屏两侧有空白带时，按钮从右下角搬到右边那条带子里，竖着居中：
-   挨着列表右侧、和飘落的打 call 同处一片空场，不再是"贴墙角的一坨"。
+/* 宽屏两侧有空白带时，按钮从右下角搬进右边那条带子里，仍贴着视口下方：
+   挨着列表右侧、和飘落的打 call 同处一片空场，但不再竖着居中悬在半空。
+   垂直位置沿用右下角惯例（距底约 5% 视口高），只换横向落点。
    --to-top-right 由 JS 按卡片边界算，带宽放不下（窄屏 / 平板）就退回角落。 */
 .to-top--rail {
-  top: 50%;
-  bottom: auto;
+  top: auto;
+  bottom: 48px;
   right: var(--to-top-right, 26px);
-  margin-top: -28px;
 }
 
 .to-top img {
